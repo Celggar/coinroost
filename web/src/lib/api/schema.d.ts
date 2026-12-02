@@ -260,6 +260,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keeps one message, exactly as it arrived (RFC 5322), for the household of the `mail` token. Delivering the same
+         *     Message-ID again answers 200 and keeps nothing more, so a mail router may retry.
+         */
+        post: operations["deliver_mail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -869,6 +889,12 @@ export interface components {
         };
         /** @enum {string} */
         Delay: "late" | "warning" | "no_data" | "up_to_date";
+        Delivered: {
+            /** Format: uuid */
+            id: string;
+            /** @description The message's Message-ID, or `sha256:<hex>` of its bytes when it has none. */
+            message_id: string;
+        };
         /**
          * @description How the account's exports are recognized when several files are dropped at once. A file belongs to the
          *     account when its header has every detection text of the profile and every marker, and, when a label or a
@@ -2391,6 +2417,74 @@ export interface operations {
             };
             /** @description A user with that email already exists */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deliver_mail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The whole message, headers and body */
+        requestBody: {
+            content: {
+                "message/rfc822": number[];
+            };
+        };
+        responses: {
+            /** @description Already kept: nothing more was kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivered"];
+                };
+            };
+            /** @description Kept */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivered"];
+                };
+            };
+            /** @description No live token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A token that is not a mail token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Over 25 MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An empty message */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

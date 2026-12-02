@@ -14,7 +14,8 @@
 //! detection that tells its exports apart, by namespace (accounts made by a migration have none); again, nothing changes.
 //! `coinroost-server invite add [--household <id>] [--url <base>]`: prints a single-use setup link (one hour) for a
 //! new user, of a new household unless one is given; the link is `<base>/setup#<token>`.
-//! `coinroost-server token add <email> --name <label> [--read-only]`: prints a new API token for the user, once.
+//! `coinroost-server token add <email> --name <label> [--read-only | --mail-only]`: prints a new API token for the
+//! user, once; a mail-only token delivers mail to the household (`POST /api/v1/mail`) and opens nothing else.
 //! `coinroost-server token revoke <email> --name <label>`: revokes the user's live token of that name.
 //! `coinroost-server firefly fetch --out <dir>`: reads a Firefly III ledger with GET requests only into a new
 //! folder only you can read; the address is `FIREFLY_URL` and the token is read from the file `FIREFLY_TOKEN_FILE`.
@@ -38,7 +39,7 @@ const USAGE: &str = "usage: coinroost-server serve | migrate | user add <email> 
        | rules load <set.json> --household <id> | payroll load <employers.json> --household <id>
        | accounts load <accounts.toml> --household <id>
        | invite add [--household <id>] [--url <base>]
-       | token add <email> --name <label> [--read-only] | token revoke <email> --name <label> | openapi
+       | token add <email> --name <label> [--read-only | --mail-only] | token revoke <email> --name <label> | openapi
        | firefly fetch --out <dir> | firefly import <dir> --household <id> --accounts <map.json>
        | firefly check <dir> --household <id> --accounts <map.json>";
 
@@ -70,6 +71,7 @@ async fn main() -> ExitCode {
         ["invite", "add", rest @ ..] => add_invite(rest).await,
         ["token", "add", email, "--name", name] => add_token(email, name, Scope::Write).await,
         ["token", "add", email, "--name", name, "--read-only"] => add_token(email, name, Scope::Read).await,
+        ["token", "add", email, "--name", name, "--mail-only"] => add_token(email, name, Scope::Mail).await,
         ["token", "revoke", email, "--name", name] => revoke_token(email, name).await,
         ["firefly", "fetch", "--out", dir] => firefly_fetch(dir).await,
         [

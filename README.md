@@ -116,6 +116,19 @@ cargo run -p coinroost-server -- payroll load employers.json --household <househ
 After a route changes, `cargo run -p coinroost-server -- openapi > spec/openapi.json` refreshes the contract and
 `npm run api-types` in `web/` refreshes the app's types from it.
 
+## Receiving the bank's mail
+
+Coinroost keeps the mail a bank sends (statements, purchase alerts) exactly as it arrived, once per Message-ID, at
+`POST /api/v1/mail` with a raw RFC 5322 body. Only a mail-only token delivers, and a mail-only token opens no other
+route, so whatever hands the mail over holds nothing that reads or changes the ledger:
+
+```sh
+cargo run -p coinroost-server -- token add you@example.com --name mail-router --mail-only
+```
+
+`deploy/mail-worker/worker.js` is such a hand-over for Cloudflare Email Routing: route an address of your domain to
+it, then forward the bank's mail to that address from any mailbox with a filter. No mailbox password is kept anywhere.
+
 ## Connecting an MCP client
 
 The server also speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp` (Streamable

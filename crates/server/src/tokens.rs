@@ -2,7 +2,8 @@
 //!
 //! A token is `crt_` and 256 random bits in base64url; the prefix tells it from a session token at a glance and
 //! lets secret scanners find a leaked one. Only its SHA-256 is stored. A `read` token may only read: the API
-//! refuses any other method with 403 (see [`crate::auth::Session`]).
+//! refuses any other method with 403 (see [`crate::auth::Session`]). A `mail` token may only deliver mail
+//! ([`crate::mail`]): every other route refuses it with 403.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -18,6 +19,8 @@ pub const PREFIX: &str = "crt_";
 pub enum Scope {
     Read,
     Write,
+    /// Delivers mail to the household and nothing else.
+    Mail,
 }
 
 impl Scope {
@@ -25,6 +28,7 @@ impl Scope {
         match self {
             Scope::Read => "read",
             Scope::Write => "write",
+            Scope::Mail => "mail",
         }
     }
 }

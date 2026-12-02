@@ -12,7 +12,7 @@
 //! - A session is 256 random bits, sent as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie or as a bearer token;
 //!   only its SHA-256 is stored. Sessions last 7 days.
 //! - An API token (`crt_…`, see [`crate::tokens`]) is accepted as a bearer only, never from a cookie; a `read`
-//!   token may only read (GET and HEAD), and any other method answers 403.
+//!   token may only read (GET and HEAD), and any other method answers 403; a `mail` token opens no route here.
 
 use std::sync::LazyLock;
 
@@ -118,6 +118,7 @@ async fn api_token(state: &AppState, token: &str, method: &Method) -> Result<Any
     .fetch_optional(&state.db)
     .await?;
     let (user_id, household_id, scope) = row.ok_or(ApiError::Unauthorized)?;
+    crate::mail::refuse_mail_token(&scope)?;
     if scope != "write" && !matches!(*method, Method::GET | Method::HEAD) {
         return Err(ApiError::Forbidden(Reason::new(
             "read_only_token",

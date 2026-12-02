@@ -9,6 +9,7 @@ pub mod feedback;
 pub mod first_account;
 pub mod imports;
 pub mod invites;
+pub mod mail;
 pub mod payroll;
 pub mod removal;
 pub mod reports;

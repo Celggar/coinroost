@@ -11,6 +11,7 @@ mod feedback;
 pub mod firefly;
 mod import;
 pub mod invites;
+mod mail;
 pub mod mcp;
 mod pairing;
 pub mod recovery;
@@ -93,6 +94,7 @@ fn api() -> OpenApiRouter<AppState> {
         .merge(routes::payroll::router())
         .merge(routes::reports::router())
         .merge(routes::feedback::router())
+        .merge(routes::mail::router())
 }
 
 /// The HTTP API. A path under `/api/` that is not in the contract answers a problem+json 404.

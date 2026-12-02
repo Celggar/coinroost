@@ -1019,6 +1019,91 @@
         ]
       }
     },
+    "/api/v1/mail": {
+      "post": {
+        "tags": [
+          "mail"
+        ],
+        "summary": "Keeps one message, exactly as it arrived (RFC 5322), for the household of the `mail` token. Delivering the same\nMessage-ID again answers 200 and keeps nothing more, so a mail router may retry.",
+        "operationId": "deliver_mail",
+        "requestBody": {
+          "description": "The whole message, headers and body",
+          "content": {
+            "message/rfc822": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Already kept: nothing more was kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivered"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No live token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A token that is not a mail token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Over 25 MiB"
+          },
+          "422": {
+            "description": "An empty message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "tags": [
@@ -3206,6 +3291,23 @@
           "no_data",
           "up_to_date"
         ]
+      },
+      "Delivered": {
+        "type": "object",
+        "required": [
+          "id",
+          "message_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "description": "The message's Message-ID, or `sha256:<hex>` of its bytes when it has none."
+          }
+        }
       },
       "Detection": {
         "type": "object",
