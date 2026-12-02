@@ -3,6 +3,7 @@
 	import { scrollable } from '#lib/ui/scrollable.ts';
 	import { onMount, tick } from 'svelte';
 	import AccountForm from '#lib/accounts/AccountForm.svelte';
+	import NextPayment from '#lib/accounts/NextPayment.svelte';
 	import { formatName, kindName } from '#lib/accounts/names.ts';
 	import { api, problem, type Schemas } from '#lib/api/client.ts';
 	import { t } from '#lib/i18n.svelte.ts';
@@ -102,6 +103,7 @@
 						<thead>
 							<tr>
 								<th>{t('accounts.name')}</th>
+								<th>{t('accounts.next_payment')}</th>
 								<th>{t('accounts.kind')}</th>
 								<th>{t('accounts.currency')}</th>
 								<th>{t('accounts.bank_file')}</th>
@@ -112,6 +114,9 @@
 							{#each accounts as account (account.id)}
 								<tr data-account={account.id} in:rise animate:glide onintrostart={follow}>
 									<td data-label={t('accounts.name')}>{account.name}</td>
+									<td data-label={t('accounts.next_payment')}
+										>{#if account.statement}<NextPayment statement={account.statement} />{/if}</td
+									>
 									<td data-label={t('accounts.kind')} class="kind">{kindName(account.kind)}</td>
 									<td data-label={t('accounts.currency')}>{account.currency}</td>
 									<td class="bank-file" data-label={t('accounts.bank_file')}
