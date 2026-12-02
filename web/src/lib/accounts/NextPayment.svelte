@@ -2,7 +2,7 @@
 	// A card account's next payment, from its latest statement: when it is due, the minimum and the payment that clears
 	// it, and the statement's cut date. A due date already gone by reads as past, so it is never taken for the next one.
 	import type { Schemas } from '#lib/api/client.ts';
-	import { LIST, money, today, wholeDay } from '#lib/format.ts';
+	import { money, today, wholeDay } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 
 	let { statement }: { statement: Schemas['CardStatement'] } = $props();
@@ -10,17 +10,16 @@
 	const due = $derived(statement.minimum_due_on ?? statement.cash_due_on ?? null);
 	// Today where the person is: in Panama after 7 p.m. the UTC date is already tomorrow.
 	const past = $derived(due !== null && due < today());
-	// Each payment holds together with its name; a line breaks only between the two.
-	const whole = (text: string) => text.replaceAll(' ', '\u00a0');
-	const payment = (
-		key: 'accounts.minimum' | 'accounts.in_full',
-		minor: number | null | undefined
-	) => (minor == null ? [] : [whole(t(key, { amount: money(minor, statement.currency) }))]);
-	const amounts = $derived(
+	// Each payment on its own line, its amount held to its name: no separator a wrapping line could leave alone.
+	const payments = $derived(
 		[
-			...payment('accounts.minimum', statement.minimum_minor),
-			...payment('accounts.in_full', statement.cash_minor)
-		].join(LIST)
+			statement.minimum_minor == null
+				? null
+				: t('accounts.minimum', { amount: money(statement.minimum_minor, statement.currency) }),
+			statement.cash_minor == null
+				? null
+				: t('accounts.in_full', { amount: money(statement.cash_minor, statement.currency) })
+		].filter((line): line is string => line !== null)
 	);
 </script>
 
@@ -30,9 +29,9 @@
 			>{t(past ? 'accounts.was_due_on' : 'accounts.due_on', { date: wholeDay(due) })}</span
 		>
 	{/if}
-	{#if amounts}
-		<span>{amounts}</span>
-	{/if}
+	{#each payments as line (line)}
+		<span>{line}</span>
+	{/each}
 	<span class="cut">{t('accounts.cut_on', { date: wholeDay(statement.cut_on) })}</span>
 </div>
 
