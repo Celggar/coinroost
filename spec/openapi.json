@@ -183,6 +183,59 @@
         }
       }
     },
+    "/api/v1/accounts/{account_id}/statements": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "The account's card statements, newest first: cut date, payments due and balances as the bank printed them.",
+        "operationId": "list_statements",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "description": "The account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardStatements"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "tags": [
@@ -2852,6 +2905,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "statement": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CardStatement",
+                "description": "The latest of the account's card statements (the next payment due), given by the account list; empty when it\nhas none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3058,6 +3122,90 @@
               "$ref": "#/components/schemas/PayeeSpending"
             },
             "description": "Per currency, most spent first; ties by payee id, no payee last."
+          }
+        }
+      },
+      "CardStatement": {
+        "type": "object",
+        "description": "One card statement as the bank printed it: what is owed is positive, a credit in the holder's favour negative.",
+        "required": [
+          "cut_on",
+          "currency"
+        ],
+        "properties": {
+          "cut_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day the statement was cut."
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The bank's number for it."
+          },
+          "minimum_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The minimum payment, in minor units of `currency`, and the day it is due."
+          },
+          "minimum_due_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "cash_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The payment that clears the statement, and the day it is due."
+          },
+          "cash_due_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "previous_balance_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "closing_balance_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The balance on the cut date."
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "CardStatements": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardStatement"
+            }
           }
         }
       },

@@ -1,13 +1,16 @@
 //! The record an import leaves: what it read, added, skipped and filled in.
 
+use coinroost_normalizer::Normalization;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::error::ApiResult;
+use super::{ChainReport, Target, Upload, bank, date_range};
+use crate::auth::Session;
+use crate::error::{ApiError, ApiResult};
 
 #[derive(Serialize, ToSchema, sqlx::FromRow)]
 pub struct ImportBatch {
@@ -69,5 +72,55 @@ pub async fn batches(db: &PgPool, household_id: Uuid) -> ApiResult<Vec<ImportBat
     ))
     .bind(household_id)
     .fetch_all(db)
+    .await?)
+}
+
+/// What an import did, for its record.
+pub(super) struct Outcome<'a> {
+    pub normalization: &'a Normalization,
+    pub added: usize,
+    pub fill: &'a bank::Fill,
+    pub chain: Option<&'a ChainReport>,
+}
+
+/// The import's row in `import_batches`.
+pub(super) async fn record(
+    tx: &mut PgConnection,
+    session: Session,
+    target: &Target,
+    upload: &Upload<'_>,
+    outcome: &Outcome<'_>,
+) -> ApiResult<ImportBatch> {
+    let normalization = outcome.normalization;
+    let range = date_range(normalization)?;
+    let count = |n: usize| {
+        i32::try_from(n)
+            .map_err(|_| ApiError::invalid("file_too_long", "the file has too many rows".to_owned()))
+    };
+    let chain = |n: fn(&ChainReport) -> usize| outcome.chain.map(n).map(count).transpose();
+    Ok(sqlx::query_as(concat!(
+        "insert into import_batches (household_id, account_id, file_name, file_sha256, profile, rows_read, added,
+                                     duplicates, errors, first_date, last_date, filled, conflicts, chain_links,
+                                     chain_breaks, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning ",
+        batch_columns!()
+    ))
+    .bind(session.household_id)
+    .bind(target.account_id)
+    .bind(upload.name)
+    .bind(Sha256::digest(upload.bytes).to_vec())
+    .bind(&target.profile_id)
+    .bind(count(normalization.summary.rows)?)
+    .bind(count(outcome.added)?)
+    .bind(count(normalization.transactions.len() - outcome.added)?)
+    .bind(count(normalization.errors.len())?)
+    .bind(range.map(|r| r.0))
+    .bind(range.map(|r| r.1))
+    .bind(count(outcome.fill.filled)?)
+    .bind(count(outcome.fill.conflicts)?)
+    .bind(chain(ChainReport::links)?)
+    .bind(chain(ChainReport::break_count)?)
+    .bind(session.user_id)
+    .fetch_one(&mut *tx)
     .await?)
 }

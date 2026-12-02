@@ -10,7 +10,8 @@ use sqlx::{PgConnection, PgPool};
 use time::Date;
 use uuid::Uuid;
 
-use super::{bank, known_ids, read, target};
+use super::statements::{self, Kept, Owner};
+use super::{Target, bank, known_ids, read, target};
 use crate::error::ApiResult;
 
 /// Keeps the uploaded file with its import, in the import's transaction.
@@ -96,6 +97,8 @@ pub struct Found {
     pub links: usize,
     /// Neighbouring rows whose running balances do not follow: a movement may be missing between those days.
     pub breaks: Vec<(Date, Date)>,
+    /// What became of the file's statement summary, when it has one.
+    pub statement: Option<Kept>,
 }
 
 /// The kept files read again, and whether what they filled in was kept.
@@ -127,7 +130,10 @@ pub async fn rederive(db: &PgPool, apply: bool) -> ApiResult<Rederived> {
             .fetch_one(&mut *tx)
             .await?;
         let outcome = match readable(db, household_id, account_id, bytes).await {
-            Ok(normalization) => Ok(reread(&mut tx, account_id, &normalization).await?),
+            Ok((target, normalization)) => {
+                let owner = Owner::new(household_id, &target, batch_id);
+                Ok(reread(&mut tx, &owner, &normalization).await?)
+            }
             Err(why) => Err(why),
         };
         files.push(Reread {
@@ -153,15 +159,19 @@ async fn readable(
     household_id: Uuid,
     account_id: Uuid,
     bytes: Vec<u8>,
-) -> Result<Normalization, String> {
+) -> Result<(Target, Normalization), String> {
     let target = target(db, household_id, account_id)
         .await
         .map_err(|e| e.to_string())?;
-    read(Bytes::from(bytes), &target).await.map_err(|e| e.to_string())
+    let normalization = read(Bytes::from(bytes), &target)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok((target, normalization))
 }
 
 /// Fills in what the file prints on the movements the account has, with the account locked as an import locks it.
-async fn reread(tx: &mut PgConnection, account_id: Uuid, normalization: &Normalization) -> ApiResult<Found> {
+async fn reread(tx: &mut PgConnection, owner: &Owner<'_>, normalization: &Normalization) -> ApiResult<Found> {
+    let account_id = owner.account_id;
     sqlx::query("select id from accounts where id = $1 for update")
         .bind(account_id)
         .execute(&mut *tx)
@@ -169,6 +179,7 @@ async fn reread(tx: &mut PgConnection, account_id: Uuid, normalization: &Normali
     let known = known_ids(tx, account_id, normalization).await?;
     let chain = bank::check_chain(tx, account_id, normalization, &known).await?;
     let fill = bank::fill_known(tx, account_id, normalization).await?;
+    let statement = statements::keep(tx, owner, normalization.statement.as_ref()).await?;
     let rows = &normalization.transactions;
     Ok(Found {
         rows: rows.len(),
@@ -177,6 +188,7 @@ async fn reread(tx: &mut PgConnection, account_id: Uuid, normalization: &Normali
         missing: rows.iter().filter(|t| !known.contains(&t.external_id)).count(),
         links: chain.as_ref().map_or(0, bank::ChainReport::links),
         breaks: chain.map(|c| c.break_days()).unwrap_or_default(),
+        statement,
     })
 }
 
@@ -189,22 +201,7 @@ impl fmt::Display for Rederived {
                 account = Some(&file.account);
             }
             match &file.outcome {
-                Ok(found) => {
-                    writeln!(
-                        f,
-                        "  {}: rows {}, filled {}, conflicts {}, not in the account {}, balance links {}, breaks {}",
-                        file.file_name,
-                        found.rows,
-                        found.filled,
-                        found.conflicts,
-                        found.missing,
-                        found.links,
-                        found.breaks.len()
-                    )?;
-                    for (older, newer) in &found.breaks {
-                        writeln!(f, "    break between {older} and {newer}")?;
-                    }
-                }
+                Ok(found) => write_found(f, &file.file_name, found)?,
                 Err(why) => writeln!(f, "  {}: cannot be read: {why}", file.file_name)?,
             }
         }
@@ -214,20 +211,47 @@ impl fmt::Display for Rederived {
             .filter_map(|r| r.outcome.as_ref().ok())
             .collect();
         let sum = |n: fn(&Found) -> usize| found.iter().map(|x| n(x)).sum::<usize>();
+        let statements = |kept: Kept| found.iter().filter(|x| x.statement == Some(kept)).count();
         writeln!(
             f,
-            "files {}, unreadable {}, filled {}, conflicts {}, not in the account {}, breaks {}",
+            "files {}, unreadable {}, filled {}, conflicts {}, not in the account {}, breaks {}, statements added {}, \
+             differing {}",
             self.files.len(),
             self.files.len() - found.len(),
             sum(|x| x.filled),
             sum(|x| x.conflicts),
             sum(|x| x.missing),
-            sum(|x| x.breaks.len())
+            sum(|x| x.breaks.len()),
+            statements(Kept::Added),
+            statements(Kept::Differs)
         )?;
         f.write_str(if self.applied {
             "applied"
         } else {
             "dry run: nothing was kept; --apply keeps it"
         })
+    }
+}
+
+/// One file's line of the report, its balance breaks and what became of its statement.
+fn write_found(f: &mut fmt::Formatter<'_>, file_name: &str, found: &Found) -> fmt::Result {
+    writeln!(
+        f,
+        "  {file_name}: rows {}, filled {}, conflicts {}, not in the account {}, balance links {}, breaks {}",
+        found.rows,
+        found.filled,
+        found.conflicts,
+        found.missing,
+        found.links,
+        found.breaks.len()
+    )?;
+    for (older, newer) in &found.breaks {
+        writeln!(f, "    break between {older} and {newer}")?;
+    }
+    match found.statement {
+        Some(Kept::Added) => writeln!(f, "    statement added"),
+        Some(Kept::Same) => writeln!(f, "    statement already kept"),
+        Some(Kept::Differs) => writeln!(f, "    statement differs from the one kept, which stays"),
+        None => Ok(()),
     }
 }

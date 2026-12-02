@@ -2,7 +2,7 @@
 //! it, and its `profile` says how its bank exports are read.
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use coinroost_normalizer::detect::AccountRule;
 use coinroost_normalizer::{FileFormat, Profile};
@@ -16,12 +16,14 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::auth::Session;
 use crate::error::{ApiError, ApiResult, Problem, Reason};
+use crate::import::statements::{self, CardStatement};
 use crate::validate;
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_accounts, create_account))
         .routes(routes!(list_profiles))
+        .routes(routes!(list_statements))
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -143,6 +145,10 @@ pub struct Account {
     balance_minor: i64,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+    /// The latest of the account's card statements (the next payment due), given by the account list; empty when it
+    /// has none.
+    #[sqlx(skip)]
+    statement: Option<CardStatement>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -173,7 +179,37 @@ async fn list_accounts(State(state): State<AppState>, session: Session) -> ApiRe
     .bind(session.household_id)
     .fetch_all(&state.db)
     .await?;
+    let mut latest = statements::latest(&state.db, session.household_id).await?;
+    let items = items
+        .into_iter()
+        .map(|mut account: Account| {
+            let found = latest.iter().position(|s| s.account_id == account.id);
+            account.statement = found.map(|i| latest.swap_remove(i));
+            account
+        })
+        .collect();
     Ok(Json(Accounts { items }))
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct CardStatements {
+    items: Vec<CardStatement>,
+}
+
+/// The account's card statements, newest first: cut date, payments due and balances as the bank printed them.
+#[utoipa::path(get, path = "/api/v1/accounts/{account_id}/statements", tag = "accounts",
+    params(("account_id" = Uuid, Path, description = "The account")),
+    responses(
+        (status = OK, description = "The statements", body = CardStatements),
+        (status = UNAUTHORIZED, description = "No valid session", body = Problem),
+        (status = NOT_FOUND, description = "No such account", body = Problem)))]
+async fn list_statements(
+    State(state): State<AppState>,
+    session: Session,
+    Path(account_id): Path<Uuid>,
+) -> ApiResult<Json<CardStatements>> {
+    let items = statements::of_account(&state.db, session.household_id, account_id).await?;
+    Ok(Json(CardStatements { items }))
 }
 
 /// Opens an account. Its currency must be the profile's, when it has one.

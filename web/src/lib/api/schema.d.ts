@@ -42,6 +42,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account's card statements, newest first: cut date, payments due and balances as the bank printed them. */
+        get: operations["list_statements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -739,6 +756,7 @@ export interface components {
             balance_minor: number;
             /** Format: date-time */
             created_at: string;
+            statement?: components["schemas"]["CardStatement"] | null;
         };
         AccountCoverage: {
             /** Format: uuid */
@@ -807,6 +825,41 @@ export interface components {
         ByPayee: {
             /** @description Per currency, most spent first; ties by payee id, no payee last. */
             items: components["schemas"]["PayeeSpending"][];
+        };
+        /** @description One card statement as the bank printed it: what is owed is positive, a credit in the holder's favour negative. */
+        CardStatement: {
+            /**
+             * Format: date
+             * @description The day the statement was cut.
+             */
+            cut_on: string;
+            /** @description The bank's number for it. */
+            number?: string | null;
+            /**
+             * Format: int64
+             * @description The minimum payment, in minor units of `currency`, and the day it is due.
+             */
+            minimum_minor?: number | null;
+            /** Format: date */
+            minimum_due_on?: string | null;
+            /**
+             * Format: int64
+             * @description The payment that clears the statement, and the day it is due.
+             */
+            cash_minor?: number | null;
+            /** Format: date */
+            cash_due_on?: string | null;
+            /** Format: int64 */
+            previous_balance_minor?: number | null;
+            /**
+             * Format: int64
+             * @description The balance on the cut date.
+             */
+            closing_balance_minor?: number | null;
+            currency: string;
+        };
+        CardStatements: {
+            items: components["schemas"]["CardStatement"][];
         };
         Categories: {
             items: components["schemas"]["Category"][];
@@ -1829,6 +1882,47 @@ export interface operations {
             };
             /** @description The file cannot be read with the account's profile */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_statements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatements"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such account */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

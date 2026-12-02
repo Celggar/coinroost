@@ -16,7 +16,6 @@ use axum::body::Bytes;
 use coinroost_normalizer::detect::{AccountRule, Detection, detect};
 use coinroost_normalizer::{Amount, Normalization, Profile, RowProblem, normalize};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
 use time::Date;
 use utoipa::ToSchema;
@@ -38,7 +37,9 @@ macro_rules! batch_columns {
 
 mod bank;
 mod batch;
+use batch::{Outcome, record};
 pub mod files;
+pub mod statements;
 
 pub use bank::ChainReport;
 pub use batch::{ImportBatch, batches, file_hash};
@@ -269,6 +270,12 @@ pub async fn store(
     };
     let batch = record(&mut tx, session, target, upload, &outcome).await?;
     files::keep(&mut tx, session.household_id, batch.id, upload.bytes).await?;
+    statements::keep(
+        &mut tx,
+        &statements::Owner::new(session.household_id, target, batch.id),
+        normalization.statement.as_ref(),
+    )
+    .await?;
     let to = Destination {
         session,
         target,
@@ -281,56 +288,6 @@ pub async fn store(
     pairing::pair_imported(&mut tx, session.household_id, batch.id).await?;
     tx.commit().await?;
     Ok((batch, chain))
-}
-
-/// What an import did, for its record.
-struct Outcome<'a> {
-    normalization: &'a Normalization,
-    added: usize,
-    fill: &'a bank::Fill,
-    chain: Option<&'a ChainReport>,
-}
-
-/// The import's row in `import_batches`.
-async fn record(
-    tx: &mut PgConnection,
-    session: Session,
-    target: &Target,
-    upload: &Upload<'_>,
-    outcome: &Outcome<'_>,
-) -> ApiResult<ImportBatch> {
-    let normalization = outcome.normalization;
-    let range = date_range(normalization)?;
-    let count = |n: usize| {
-        i32::try_from(n)
-            .map_err(|_| ApiError::invalid("file_too_long", "the file has too many rows".to_owned()))
-    };
-    let chain = |n: fn(&ChainReport) -> usize| outcome.chain.map(n).map(count).transpose();
-    Ok(sqlx::query_as(concat!(
-        "insert into import_batches (household_id, account_id, file_name, file_sha256, profile, rows_read, added,
-                                     duplicates, errors, first_date, last_date, filled, conflicts, chain_links,
-                                     chain_breaks, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning ",
-        batch_columns!()
-    ))
-    .bind(session.household_id)
-    .bind(target.account_id)
-    .bind(upload.name)
-    .bind(Sha256::digest(upload.bytes).to_vec())
-    .bind(&target.profile_id)
-    .bind(count(normalization.summary.rows)?)
-    .bind(count(outcome.added)?)
-    .bind(count(normalization.transactions.len() - outcome.added)?)
-    .bind(count(normalization.errors.len())?)
-    .bind(range.map(|r| r.0))
-    .bind(range.map(|r| r.1))
-    .bind(count(outcome.fill.filled)?)
-    .bind(count(outcome.fill.conflicts)?)
-    .bind(chain(ChainReport::links)?)
-    .bind(chain(ChainReport::break_count)?)
-    .bind(session.user_id)
-    .fetch_one(&mut *tx)
-    .await?)
 }
 
 /// One new transaction of the file, sorted by the rules, with its leg on the account.
