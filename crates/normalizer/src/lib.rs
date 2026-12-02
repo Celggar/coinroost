@@ -18,6 +18,7 @@ mod normalize;
 pub mod pdf;
 pub mod profile;
 mod report;
+mod statement;
 pub mod table;
 pub mod text;
 mod xlsx;
@@ -27,6 +28,7 @@ pub use chain::Chain;
 pub use external_id::external_id;
 pub use normalize::normalize;
 pub use profile::{FileFormat, Profile};
+pub use statement::Statement;
 
 /// One normalized transaction.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,6 +120,8 @@ pub struct Normalization {
     pub summary: Summary,
     /// The running-balance check, when the file prints balances.
     pub chain: Option<Chain>,
+    /// The statement's summary (cut date, payments due, balances), when the profile reads one.
+    pub statement: Option<Statement>,
 }
 
 /// A file that cannot be normalized at all.

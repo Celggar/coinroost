@@ -39,6 +39,15 @@ pub fn read(bytes: &[u8], settings: &Csv) -> Result<Table, TooManyFields> {
     Ok(Table::new(headers, rows))
 }
 
+/// Every record of the whole file, sections and summaries included.
+pub(crate) fn records(bytes: &[u8], settings: &Csv) -> Vec<Vec<String>> {
+    tokenize(
+        &decode(bytes, settings.encoding),
+        settings.delimiter,
+        settings.skip_initial_space,
+    )
+}
+
 /// The lines from the first one containing `start` (folded) up to, not including, the first blank line
 /// (or one holding only commas, spaces and tabs) or the first line containing `end`. Without a line
 /// containing `start`, the whole text.

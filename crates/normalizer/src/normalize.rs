@@ -9,7 +9,7 @@ use crate::table::{Table, find_column};
 use crate::text::{fold, strip};
 use crate::{
     Ambiguity, BankFields, Chain, Error, Normalization, RowError, RowProblem, Summary, Transaction, csv,
-    external_id, pdf,
+    external_id, pdf, statement,
 };
 
 /// Normalizes one export. `namespace` names the account the file belongs to and goes into every
@@ -22,7 +22,11 @@ pub fn normalize(bytes: &[u8], profile: &Profile, namespace: &str) -> Result<Nor
     for (index, row) in table.rows.iter().enumerate() {
         run.row(index + 2, row, &table.headers);
     }
-    Ok(run.finish(table.rows.len(), &formats))
+    let mut normalization = run.finish(table.rows.len(), &formats);
+    if let (Some(_), Some(settings)) = (&profile.statement, &profile.csv) {
+        normalization.statement = statement::read(&csv::records(bytes, settings), profile, &formats);
+    }
+    Ok(normalization)
 }
 
 fn read_table(bytes: &[u8], profile: &Profile) -> Result<Table, Error> {
@@ -301,6 +305,7 @@ impl<'a> Run<'a> {
             ambiguities: self.ambiguities,
             summary,
             chain,
+            statement: None,
         }
     }
 }

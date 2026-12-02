@@ -33,3 +33,15 @@ invert_sign = true
 
 [dates]
 formats = ["%d/%m/%Y"]
+
+# The statement's summary: the header block above the movements (statement date, minimum and cash payment with their
+# due dates, in dollars), the previous balance row and the cut-off balance below them. As printed: owed is positive.
+[statement]
+cut_date = { below = "date" }
+number = { after = "no. estado de cuenta:" }
+minimum = { below = "minimum payment / dollars amount" }
+minimum_due = { below = "minimum payment/due date" }
+cash = { below = "cash payment / dollar amount" }
+cash_due = { below = "cash payment/due date" }
+previous_balance = { beside = "previous balance" }
+closing_balance = { below = "balance at cut-off /dollars" }

@@ -58,6 +58,16 @@
         "description": "DEVOLUCION EJEMPLO",
         "external_id": "938dc56807d4b6ecaec908be0164a6dd"
       }
-    ]
+    ],
+    "statement": {
+      "number": "202605",
+      "cut_date": "2026-05-03",
+      "minimum_minor": 2500,
+      "minimum_due": "2026-05-19",
+      "cash_minor": 11564,
+      "cash_due": "2026-05-19",
+      "previous_balance_minor": -5000,
+      "closing_balance_minor": 112850
+    }
   }
 }

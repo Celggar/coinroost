@@ -150,6 +150,42 @@ pub struct Profile {
     pub xlsx: Option<Xlsx>,
     #[serde(default)]
     pub pdf: Option<Pdf>,
+    /// Where a card statement prints its summary; read from CSV files only.
+    #[serde(default)]
+    pub statement: Option<StatementFields>,
+}
+
+/// Where each part of a statement's summary is printed. Only the cut date is required.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatementFields {
+    pub cut_date: Locator,
+    #[serde(default)]
+    pub number: Option<Locator>,
+    #[serde(default)]
+    pub minimum: Option<Locator>,
+    #[serde(default)]
+    pub minimum_due: Option<Locator>,
+    #[serde(default)]
+    pub cash: Option<Locator>,
+    #[serde(default)]
+    pub cash_due: Option<Locator>,
+    #[serde(default)]
+    pub previous_balance: Option<Locator>,
+    #[serde(default)]
+    pub closing_balance: Option<Locator>,
+}
+
+/// How one statement field is found; texts are compared in their folded form, first match only.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Locator {
+    /// The cell under the first cell with this text.
+    Below(String),
+    /// The last filled cell of the first row with a cell of this text.
+    Beside(String),
+    /// What follows this text in the first cell that starts with it.
+    After(String),
 }
 
 /// The profiles shipped with the library, one per file in `spec/profiles/`.
@@ -202,6 +238,9 @@ impl Profile {
             FileFormat::Pdf if self.pdf.is_none() => Err(format!("{}: a pdf profile needs [pdf]", self.id)),
             FileFormat::Xlsx if self.csv.is_some() || self.pdf.is_some() => {
                 Err(format!("{}: an xlsx profile takes only [xlsx]", self.id))
+            }
+            FileFormat::Pdf | FileFormat::Xlsx if self.statement.is_some() => {
+                Err(format!("{}: [statement] is read from csv files only", self.id))
             }
             _ => Ok(()),
         }

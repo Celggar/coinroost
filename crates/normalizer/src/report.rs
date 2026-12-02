@@ -63,6 +63,23 @@ impl Normalization {
                 "breaks": breaks,
             });
         }
+        if let Some(statement) = &self.statement {
+            report["statement"] = statement_json(statement);
+        }
         report
     }
+}
+
+fn statement_json(statement: &crate::Statement) -> Value {
+    let minor = |a: Option<crate::Amount>| a.map(crate::Amount::minor_units);
+    json!({
+        "number": statement.number,
+        "cut_date": statement.cut_date,
+        "minimum_minor": minor(statement.minimum),
+        "minimum_due": statement.minimum_due,
+        "cash_minor": minor(statement.cash),
+        "cash_due": statement.cash_due,
+        "previous_balance_minor": minor(statement.previous_balance),
+        "closing_balance_minor": minor(statement.closing_balance),
+    })
 }
