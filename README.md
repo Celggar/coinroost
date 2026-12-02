@@ -113,6 +113,17 @@ cat > employers.json <<'EOF'
 EOF
 cargo run -p coinroost-server -- payroll load employers.json --household <household id>
 ```
+Every import keeps the file it read, byte for byte, in the database, so a backup holds the statements too. When a
+release learns to read more of what the bank prints, the kept files are read again with each account's profile and
+fill in what their movements lack; nothing is added and no stored value changes. Without `--apply` it only reports
+what it would fill in, the running-balance breaks it finds and any row the account does not have. A file imported
+before files were kept is attached by its hash, to that household's imports of exactly those bytes:
+
+```sh
+cargo run -p coinroost-server -- imports rederive            # a dry run; add --apply to keep what it fills in
+cargo run -p coinroost-server -- imports attach --household <household id> < statement.csv
+```
+
 After a route changes, `cargo run -p coinroost-server -- openapi > spec/openapi.json` refreshes the contract and
 `npm run api-types` in `web/` refreshes the app's types from it.
 

@@ -7,7 +7,8 @@
 //! rules as they are at that moment.
 //!
 //! What the bank prints besides date, amount and text (running balance, reference, code) is kept with each
-//! movement. A known movement gets the fields it lacks filled in, never overwritten; see [`bank`].
+//! movement. A known movement gets the fields it lacks filled in, never overwritten; see [`bank`]. The file itself is
+//! kept with its import, so it can be read again; see [`files`].
 
 use std::collections::{HashMap, HashSet};
 
@@ -37,6 +38,7 @@ macro_rules! batch_columns {
 
 mod bank;
 mod batch;
+pub mod files;
 
 pub use bank::ChainReport;
 pub use batch::{ImportBatch, batches, file_hash};
@@ -266,6 +268,7 @@ pub async fn store(
         chain: chain.as_ref(),
     };
     let batch = record(&mut tx, session, target, upload, &outcome).await?;
+    files::keep(&mut tx, session.household_id, batch.id, upload.bytes).await?;
     let to = Destination {
         session,
         target,

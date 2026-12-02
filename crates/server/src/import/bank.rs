@@ -108,6 +108,11 @@ impl ChainReport {
     pub fn links(&self) -> usize {
         self.links
     }
+
+    /// The days on either side of each break inside the file, older first.
+    pub fn break_days(&self) -> Vec<(Date, Date)> {
+        self.breaks.iter().map(|b| (b.older, b.newer)).collect()
+    }
 }
 
 /// Checks the file's running balances, inside the file and against the account, before anything is stored. None

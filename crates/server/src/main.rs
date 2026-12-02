@@ -21,6 +21,10 @@
 //! folder only you can read; the address is `FIREFLY_URL` and the token is read from the file `FIREFLY_TOKEN_FILE`.
 //! `coinroost-server firefly import|check <dir> --household <id> --accounts <map.json>`: moves a fetched ledger
 //! into a household, or compares every mapped account's month-end balance with Firefly's.
+//! `coinroost-server imports attach --household <id>`: reads a file from standard input and keeps it with every import
+//! of the household made from exactly those bytes that has no file yet; lists the imports still without one.
+//! `coinroost-server imports rederive [--apply]`: reads every kept file again with its account's profile and fills in
+//! the bank fields its movements lack, never adding a movement or changing a stored value; a dry run without --apply.
 //! `coinroost-server openapi`: prints the API contract (`OpenAPI` 3.1, JSON).
 
 use std::io::IsTerminal;
@@ -29,7 +33,8 @@ use std::process::ExitCode;
 
 use coinroost_server::tokens::{self, Scope};
 use coinroost_server::{
-    AppState, MIGRATOR, SHELL, account_rules, app, auth, employers, firefly, invites, mcp, openapi, rule_set,
+    AppState, MIGRATOR, SHELL, account_rules, app, auth, employers, firefly, import_files, invites, mcp,
+    openapi, rule_set,
 };
 use sqlx::migrate::MigrateDatabase;
 use sqlx::postgres::PgPoolOptions;
@@ -41,7 +46,8 @@ const USAGE: &str = "usage: coinroost-server serve | migrate | user add <email> 
        | invite add [--household <id>] [--url <base>]
        | token add <email> --name <label> [--read-only | --mail-only] | token revoke <email> --name <label> | openapi
        | firefly fetch --out <dir> | firefly import <dir> --household <id> --accounts <map.json>
-       | firefly check <dir> --household <id> --accounts <map.json>";
+       | firefly check <dir> --household <id> --accounts <map.json>
+       | imports attach --household <id> < file | imports rederive [--apply]";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -73,6 +79,12 @@ async fn main() -> ExitCode {
         ["token", "add", email, "--name", name, "--read-only"] => add_token(email, name, Scope::Read).await,
         ["token", "add", email, "--name", name, "--mail-only"] => add_token(email, name, Scope::Mail).await,
         ["token", "revoke", email, "--name", name] => revoke_token(email, name).await,
+        ["imports", "attach", "--household", id] => match Uuid::parse_str(id) {
+            Ok(id) => attach_file(id).await,
+            Err(e) => Err(format!("--household: {e}")),
+        },
+        ["imports", "rederive"] => rederive(false).await,
+        ["imports", "rederive", "--apply"] => rederive(true).await,
         ["firefly", "fetch", "--out", dir] => firefly_fetch(dir).await,
         [
             "firefly",
@@ -273,6 +285,27 @@ async fn revoke_token(email: &str, name: &str) -> Result<(), String> {
     } else {
         Err(format!("{email} has no live token named {name:?}"))
     }
+}
+
+async fn attach_file(household: Uuid) -> Result<(), String> {
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::stdin(), &mut bytes)
+        .map_err(|e| format!("standard input: {e}"))?;
+    let db = connect().await?;
+    let attached = import_files::attach(&db, household, &bytes)
+        .await
+        .map_err(|e| e.to_string())?;
+    print!("{attached}");
+    Ok(())
+}
+
+async fn rederive(apply: bool) -> Result<(), String> {
+    let db = connect().await?;
+    let report = import_files::rederive(&db, apply)
+        .await
+        .map_err(|e| e.to_string())?;
+    println!("{report}");
+    Ok(())
 }
 
 async fn firefly_fetch(dir: &str) -> Result<(), String> {

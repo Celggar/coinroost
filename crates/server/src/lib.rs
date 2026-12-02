@@ -22,6 +22,9 @@ pub mod tokens;
 pub mod totp;
 mod validate;
 
+/// The file of each import, kept, attached and read again.
+pub use import::files as import_files;
+
 use std::path::Path;
 
 use axum::Router;
