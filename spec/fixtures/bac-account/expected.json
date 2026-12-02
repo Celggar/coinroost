@@ -4,6 +4,16 @@
   "profile": "bac-account",
   "result": {
     "ambiguities": 0,
+    "chain": {
+      "breaks": [
+        [
+          "2026-05-18",
+          "2026-05-22"
+        ]
+      ],
+      "links": 7,
+      "newest_first": false
+    },
     "errors": [
       {
         "row": 9
@@ -16,65 +26,101 @@
       {
         "amount": "-113.26",
         "amount_minor": -11326,
+        "balance": "386.74",
+        "balance_minor": 38674,
         "date": "2026-05-02",
         "description": "PAGO TARJETA EJEMPLO",
-        "external_id": "88c5939cd49fe3393a53399b1771b597"
+        "external_id": "88c5939cd49fe3393a53399b1771b597",
+        "reference": "100001",
+        "type_code": "PT"
       },
       {
         "amount": "1462.16",
         "amount_minor": 146216,
+        "balance": "1848.90",
+        "balance_minor": 184890,
         "date": "2026-05-06",
         "description": "ACH CRE EMPRESA EJEMPLO SA",
-        "external_id": "c4356a344634b0618a8331c7943cde6e"
+        "external_id": "c4356a344634b0618a8331c7943cde6e",
+        "reference": "100002",
+        "type_code": "4C"
       },
       {
         "amount": "-45.50",
         "amount_minor": -4550,
+        "balance": "1803.40",
+        "balance_minor": 180340,
         "date": "2026-05-09",
         "description": "COMPRA SUPERMERCADO EJEMPLO",
-        "external_id": "2ec2fe93606b4509d25af14a683d0f36"
+        "external_id": "2ec2fe93606b4509d25af14a683d0f36",
+        "reference": "100003",
+        "type_code": "PO"
       },
       {
         "amount": "-45.50",
         "amount_minor": -4550,
+        "balance": "1757.90",
+        "balance_minor": 175790,
         "date": "2026-05-09",
         "description": "COMPRA SUPERMERCADO EJEMPLO",
-        "external_id": "1c2043e47d43c2261138fcf27cfe1991"
+        "external_id": "1c2043e47d43c2261138fcf27cfe1991",
+        "reference": "100004",
+        "type_code": "PO"
       },
       {
         "amount": "-20.00",
         "amount_minor": -2000,
+        "balance": "1737.90",
+        "balance_minor": 173790,
         "date": "2026-05-14",
         "description": "YAPPY A JOHN DOE",
-        "external_id": "e46a33e704974f872347dc7e6956d75d"
+        "external_id": "e46a33e704974f872347dc7e6956d75d",
+        "reference": "100005",
+        "type_code": "YP"
       },
       {
         "amount": "-500.00",
         "amount_minor": -50000,
+        "balance": "1237.90",
+        "balance_minor": 123790,
         "date": "2026-05-15",
         "description": "TRANSF A CUENTA PROPIA",
-        "external_id": "1b9ececc7734787c4a9e5cd62de50907"
+        "external_id": "1b9ececc7734787c4a9e5cd62de50907",
+        "reference": "100006",
+        "type_code": "TR"
       },
       {
         "amount": "-3.75",
         "amount_minor": -375,
+        "balance": "1234.15",
+        "balance_minor": 123415,
         "date": "2026-05-18",
         "description": "CAFETERÍA PANAMÁ CENTRO",
-        "external_id": "016153babe8975c2c90cd5e36691db39"
+        "external_id": "016153babe8975c2c90cd5e36691db39",
+        "reference": "100007",
+        "type_code": "PO"
       },
       {
         "amount": "12.5",
         "amount_minor": 1250,
+        "balance": "1245.65",
+        "balance_minor": 124565,
         "date": "2026-05-22",
         "description": "DEVOLUCION COMPRA",
-        "external_id": "0fff091bbd3950ddff7e8dda578c847f"
+        "external_id": "0fff091bbd3950ddff7e8dda578c847f",
+        "reference": "100009",
+        "type_code": "DV"
       },
       {
         "amount": "0.56",
         "amount_minor": 56,
+        "balance": "1246.21",
+        "balance_minor": 124621,
         "date": "2026-05-31",
         "description": "INTERESES",
-        "external_id": "8e74fea0b38c0eb9bea14d2432c5f5c6"
+        "external_id": "8e74fea0b38c0eb9bea14d2432c5f5c6",
+        "reference": "100010",
+        "type_code": "3O"
       }
     ]
   }

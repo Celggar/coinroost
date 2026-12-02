@@ -3,7 +3,8 @@
 # The file has three sections: an account summary, the transactions table and a totals table. Only the
 # transactions table is read, from its header line to the first blank line. Windows-1252, one space after
 # every comma, US number format (1,234.56), day-first dates, debit and credit as positive magnitudes with
-# 0.00 when they do not apply.
+# 0.00 when they do not apply. The running balance, the bank's reference and its transaction code are kept
+# with each movement.
 id = "bac-account"
 name = "BAC account statement (CSV)"
 format = "csv"
@@ -23,6 +24,9 @@ date = ["fecha de transaccion", "fecha"]
 description = ["descripcion de transaccion", "descripcion", "concepto"]
 debit = ["debito de transaccion", "debito"]
 credit = ["credito de transaccion", "credito"]
+balance = ["balance de transaccion"]
+reference = ["referencia de transaccion"]
+type_code = ["codigo de transaccion"]
 
 [amounts]
 decimal = "."

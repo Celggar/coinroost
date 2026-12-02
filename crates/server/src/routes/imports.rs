@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::auth::Session;
 use crate::error::{ApiResult, Problem};
-use crate::import::{self, Detected, ImportBatch, RowFailure};
+use crate::import::{self, ChainReport, Detected, ImportBatch, RowFailure};
 use crate::validate;
 
 /// Statements are a few hundred kilobytes; this leaves room for a year of a busy account.
@@ -56,6 +56,8 @@ pub struct ImportReport {
     batch: ImportBatch,
     /// Rows that could not be read; they were not imported.
     row_errors: Vec<RowFailure>,
+    /// Whether the running balances the bank prints leave a movement out; empty when the file prints none.
+    chain: Option<ChainReport>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -142,9 +144,16 @@ async fn import_file(
         name: &file_name,
         bytes: &file,
     };
-    let batch = import::store(&state.db, session, &target, &upload, &normalization).await?;
+    let (batch, chain) = import::store(&state.db, session, &target, &upload, &normalization).await?;
     let row_errors = import::failures(&normalization);
-    Ok((StatusCode::CREATED, Json(ImportReport { batch, row_errors })))
+    Ok((
+        StatusCode::CREATED,
+        Json(ImportReport {
+            batch,
+            row_errors,
+            chain,
+        }),
+    ))
 }
 
 /// Shows what importing a bank file would do, without importing it: the account it belongs to (found from the

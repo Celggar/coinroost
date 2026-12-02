@@ -2,7 +2,7 @@
 #
 # One text line per transaction: date, reference, detail, debit, credit, balance. Debit and credit are
 # positive magnitudes (0.00 when they do not apply). The reference has no decimals, so it never matches an
-# amount; the balance is read and ignored. Several accounts of the same cooperative share this format.
+# amount. The reference and the running balance are kept with each movement. Several accounts of the same cooperative share this format.
 id = "coopeduc"
 name = "Coopeduc account statement (PDF)"
 format = "pdf"

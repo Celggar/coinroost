@@ -1,7 +1,10 @@
 # Banco General (Panama): account movements, XLSX export. Checking and savings accounts share the format.
 #
 # Seven metadata rows sit above the header, which is found by its `Saldo total` cell. Dates carry a time
-# (2026-06-26 23:49:57). Two layouts exist and both are read: the older one has one signed `Monto` column;
+# (2026-06-26 23:49:57), but it is when the file was exported, the same on every row, not when the movement
+# happened: only the date is kept. Rows come newest first; `Saldo total` is the running balance and is kept.
+# `Referencia` is left out: it reads 0 on every row. The accounting layout's `Transacción` is the bank's code
+# for the kind of movement and is kept. Two layouts exist and both are read: the older one has one signed `Monto` column;
 # the accounting layout (since July 2026) has `Débito` and `Crédito`, with debits already negative. Each file
 # uses whichever its columns support, debit/credit first, and the same movement gets the same external_id in
 # both, so re-importing after the layout change adds nothing.
@@ -22,6 +25,8 @@ description = ["descripcion", "detalle", "concepto"]
 amount = ["monto", "importe", "valor"]
 debit = ["debito"]
 credit = ["credito"]
+balance = ["saldo total"]
+type_code = ["transaccion"]
 
 [amounts]
 decimal = "."

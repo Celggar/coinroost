@@ -4,6 +4,11 @@
   "profile": "bg-account",
   "result": {
     "ambiguities": 1,
+    "chain": {
+      "breaks": [],
+      "links": 3,
+      "newest_first": true
+    },
     "errors": [
       {
         "row": 6
@@ -16,30 +21,42 @@
       {
         "amount": "-800",
         "amount_minor": -80000,
+        "balance": "1000.79",
+        "balance_minor": 100079,
         "date": "2026-06-26",
         "description": "BANCA MOVIL A OTRO BANCO",
-        "external_id": "9248cb3ec1ba7b141deb6751c1103255"
+        "external_id": "9248cb3ec1ba7b141deb6751c1103255",
+        "type_code": "264"
       },
       {
         "amount": "0.79",
         "amount_minor": 79,
+        "balance": "1800.79",
+        "balance_minor": 180079,
         "date": "2026-05-31",
         "description": "INTERES CUENTA DE AHORROS",
-        "external_id": "35e7a89bceaf89ca79e9cbe88eae44e0"
+        "external_id": "35e7a89bceaf89ca79e9cbe88eae44e0",
+        "type_code": "221"
       },
       {
         "amount": "1300",
         "amount_minor": 130000,
+        "balance": "1800",
+        "balance_minor": 180000,
         "date": "2026-05-16",
         "description": "TRANSFERENCIA ENTRE CUENTAS",
-        "external_id": "f2565b20420021cf8be65cc2280f71d0"
+        "external_id": "f2565b20420021cf8be65cc2280f71d0",
+        "type_code": "300"
       },
       {
         "amount": "0",
         "amount_minor": 0,
+        "balance": "500",
+        "balance_minor": 50000,
         "date": "2026-05-10",
         "description": "PAGO CON AMBOS",
-        "external_id": "861fc85cc29f4c1bffe95c341e4161df"
+        "external_id": "861fc85cc29f4c1bffe95c341e4161df",
+        "type_code": "300"
       }
     ]
   }

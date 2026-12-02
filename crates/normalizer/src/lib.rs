@@ -9,6 +9,7 @@
 //! The function is pure: no I/O, no clock, no randomness. The same bytes always give the same result.
 
 pub mod amount;
+mod chain;
 mod csv;
 pub mod date;
 pub mod detect;
@@ -22,6 +23,7 @@ pub mod text;
 mod xlsx;
 
 pub use amount::Amount;
+pub use chain::Chain;
 pub use external_id::external_id;
 pub use normalize::normalize;
 pub use profile::{FileFormat, Profile};
@@ -37,6 +39,17 @@ pub struct Transaction {
     pub description: String,
     /// Stable deduplication key; see [`external_id`].
     pub external_id: String,
+    /// What else the bank printed on the row, when its profile reads it. None of it feeds the `external_id`.
+    pub bank: BankFields,
+}
+
+/// The bank's own fields on one row, as printed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BankFields {
+    /// The running balance after this movement.
+    pub balance: Option<Amount>,
+    pub reference: Option<String>,
+    pub type_code: Option<String>,
 }
 
 /// Why a row could not become a transaction.
@@ -103,6 +116,8 @@ pub struct Normalization {
     pub errors: Vec<RowError>,
     pub ambiguities: Vec<Ambiguity>,
     pub summary: Summary,
+    /// The running-balance check, when the file prints balances.
+    pub chain: Option<Chain>,
 }
 
 /// A file that cannot be normalized at all.

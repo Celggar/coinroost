@@ -760,6 +760,11 @@ export interface components {
             /** @description The holes between those ranges. */
             gaps: components["schemas"]["Gap"][];
         };
+        /**
+         * @description How the file's first balance meets the balances the account already has.
+         * @enum {string}
+         */
+        AccountJoin: "overlaps" | "continues" | "break" | "not_checkable";
         /** @enum {string} */
         AccountKind: "checking" | "savings" | "credit_card" | "cash" | "loan" | "investment";
         /**
@@ -834,6 +839,19 @@ export interface components {
              * @description How many transactions.
              */
             count: number;
+        };
+        /** @description Two neighbouring rows whose balances do not follow from one another: a movement may be missing between them. */
+        ChainBreak: {
+            /** Format: date */
+            older: string;
+            /** Format: date */
+            newer: string;
+        };
+        /** @description The running-balance check of one import. */
+        ChainReport: {
+            links: number;
+            breaks: components["schemas"]["ChainBreak"][];
+            account_join: components["schemas"]["AccountJoin"];
         };
         Conditions: {
             /** @description Text the description contains, compared in upper case; kept exactly as written, spaces included. */
@@ -1051,6 +1069,28 @@ export interface components {
             first_date?: string | null;
             /** Format: date */
             last_date?: string | null;
+            /**
+             * Format: int32
+             * @description Known movements whose empty bank fields (balance, reference, code) this import filled in; empty on imports
+             *     made before these fields were kept.
+             */
+            filled?: number | null;
+            /**
+             * Format: int32
+             * @description Known movements where the file prints a different bank field than the one stored: the stored value stays.
+             */
+            conflicts?: number | null;
+            /**
+             * Format: int32
+             * @description Neighbouring rows of the file whose running balances follow from one another.
+             */
+            chain_links?: number | null;
+            /**
+             * Format: int32
+             * @description Places where they do not, the file's start against the account's last balance included: a movement may be
+             *     missing there. The file is imported all the same.
+             */
+            chain_breaks?: number | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -1072,6 +1112,7 @@ export interface components {
             batch: components["schemas"]["ImportBatch"];
             /** @description Rows that could not be read; they were not imported. */
             row_errors: components["schemas"]["RowFailure"][];
+            chain?: components["schemas"]["ChainReport"] | null;
         };
         InviteEnrollment: {
             /** @description The `otpauth://` URI an authenticator app enrolls from. */

@@ -2907,6 +2907,16 @@
           }
         }
       },
+      "AccountJoin": {
+        "type": "string",
+        "description": "How the file's first balance meets the balances the account already has.",
+        "enum": [
+          "overlaps",
+          "continues",
+          "break",
+          "not_checkable"
+        ]
+      },
       "AccountKind": {
         "type": "string",
         "enum": [
@@ -3127,6 +3137,48 @@
             "type": "integer",
             "format": "int64",
             "description": "How many transactions."
+          }
+        }
+      },
+      "ChainBreak": {
+        "type": "object",
+        "description": "Two neighbouring rows whose balances do not follow from one another: a movement may be missing between them.",
+        "required": [
+          "older",
+          "newer"
+        ],
+        "properties": {
+          "older": {
+            "type": "string",
+            "format": "date"
+          },
+          "newer": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ChainReport": {
+        "type": "object",
+        "description": "The running-balance check of one import.",
+        "required": [
+          "links",
+          "breaks",
+          "account_join"
+        ],
+        "properties": {
+          "links": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChainBreak"
+            }
+          },
+          "account_join": {
+            "$ref": "#/components/schemas/AccountJoin"
           }
         }
       },
@@ -3711,6 +3763,38 @@
             ],
             "format": "date"
           },
+          "filled": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Known movements whose empty bank fields (balance, reference, code) this import filled in; empty on imports\nmade before these fields were kept."
+          },
+          "conflicts": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Known movements where the file prints a different bank field than the one stored: the stored value stays."
+          },
+          "chain_links": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Neighbouring rows of the file whose running balances follow from one another."
+          },
+          "chain_breaks": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Places where they do not, the file's start against the account's last balance included: a movement may be\nmissing there. The file is imported all the same."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -3794,6 +3878,17 @@
               "$ref": "#/components/schemas/RowFailure"
             },
             "description": "Rows that could not be read; they were not imported."
+          },
+          "chain": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChainReport",
+                "description": "Whether the running balances the bank prints leave a movement out; empty when the file prints none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

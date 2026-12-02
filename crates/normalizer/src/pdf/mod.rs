@@ -21,7 +21,16 @@ use crate::table::Table;
 use crate::text::{fold, split_lines, split_whitespace, strip};
 
 /// The column names a `lines` profile produces, in order.
-const LINE_COLUMNS: [&str; 5] = ["date", "description", "amount", "debit", "credit"];
+const LINE_COLUMNS: [&str; 8] = [
+    "date",
+    "description",
+    "amount",
+    "debit",
+    "credit",
+    "balance",
+    "reference",
+    "type_code",
+];
 
 /// The text lines of every page, in page order.
 #[cfg(feature = "pdf")]
@@ -169,12 +178,29 @@ mod tests {
             panic!("coopeduc reads lines");
         };
         let table = lines_to_table(&lines, &row_start, &row).unwrap();
-        assert_eq!(table.headers, ["date", "description", "debit", "credit"]);
+        assert_eq!(
+            table.headers,
+            ["date", "description", "debit", "credit", "balance", "reference"]
+        );
         assert_eq!(
             table.rows,
             [
-                vec!["13/12/2024", "DEPOSITO EN EFECTIVO", "0.00", "1,000.00"],
-                vec!["31/03/2025", "31/03/2025 90000002 MOVIMIENTO SIN MONTOS", "", ""],
+                vec![
+                    "13/12/2024",
+                    "DEPOSITO EN EFECTIVO",
+                    "0.00",
+                    "1,000.00",
+                    "7,011.76",
+                    "90000001"
+                ],
+                vec![
+                    "31/03/2025",
+                    "31/03/2025 90000002 MOVIMIENTO SIN MONTOS",
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
             ]
         );
     }

@@ -8,7 +8,8 @@ use crate::profile::{FileFormat, Pdf, Profile};
 use crate::table::{Table, find_column};
 use crate::text::{fold, strip};
 use crate::{
-    Ambiguity, Error, Normalization, RowError, RowProblem, Summary, Transaction, csv, external_id, pdf,
+    Ambiguity, BankFields, Chain, Error, Normalization, RowError, RowProblem, Summary, Transaction, csv,
+    external_id, pdf,
 };
 
 /// Normalizes one export. `namespace` names the account the file belongs to and goes into every
@@ -55,6 +56,9 @@ struct Columns {
     date: usize,
     description: usize,
     amount: AmountColumns,
+    balance: Option<usize>,
+    reference: Option<usize>,
+    type_code: Option<usize>,
 }
 
 enum AmountColumns {
@@ -109,6 +113,9 @@ impl Columns {
                 date,
                 description,
                 amount,
+                balance: find(or_default(&wanted.balance, "balance")),
+                reference: find(or_default(&wanted.reference, "reference")),
+                type_code: find(or_default(&wanted.type_code, "type_code")),
             }),
             _ => Err(Error::MissingColumns {
                 missing,
@@ -193,12 +200,33 @@ impl<'a> Run<'a> {
         let occurrence = self.occurrences.entry(key).or_insert(0);
         *occurrence += 1;
         let external_id = external_id(self.namespace, &date, &amount_text, &description, *occurrence);
+        let bank = self.bank_fields(row);
         self.transactions.push(Transaction {
             date,
             amount,
             description,
             external_id,
+            bank,
         });
+    }
+
+    /// The balance, reference and type code the row prints; an empty or unreadable cell is None.
+    fn bank_fields(&self, row: &[String]) -> BankFields {
+        let settings = &self.profile.amounts;
+        let text = |column: Option<usize>| {
+            column
+                .map(|c| strip(&row[c]))
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+        };
+        BankFields {
+            balance: self
+                .columns
+                .balance
+                .and_then(|c| parse_amount(&row[c], &settings.decimal, &settings.thousands)),
+            reference: text(self.columns.reference),
+            type_code: text(self.columns.type_code),
+        }
     }
 
     /// The signed amount, and the debit and credit when both are present and not zero.
@@ -266,11 +294,13 @@ impl<'a> Run<'a> {
             debit_total: total(|a| a.is_negative()),
             credit_total: total(|a| !a.is_negative() && !a.is_zero()),
         };
+        let chain = Chain::of(&self.transactions);
         Normalization {
             transactions: self.transactions,
             errors: self.errors,
             ambiguities: self.ambiguities,
             summary,
+            chain,
         }
     }
 }

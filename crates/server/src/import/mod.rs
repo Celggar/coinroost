@@ -5,16 +5,19 @@
 //! never taken from the caller. A transaction whose `external_id` the account already has is a duplicate and is
 //! skipped, which makes importing the same file twice add nothing. New transactions are sorted by the household's
 //! rules as they are at that moment.
+//!
+//! What the bank prints besides date, amount and text (running balance, reference, code) is kept with each
+//! movement. A known movement gets the fields it lacks filled in, never overwritten; see [`bank`].
 
 use std::collections::{HashMap, HashSet};
 
 use axum::body::Bytes;
 use coinroost_normalizer::detect::{AccountRule, Detection, detect};
-use coinroost_normalizer::{Normalization, Profile, RowProblem, normalize};
+use coinroost_normalizer::{Amount, Normalization, Profile, RowProblem, normalize};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
-use time::{Date, OffsetDateTime};
+use time::Date;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -23,6 +26,20 @@ use crate::error::{ApiError, ApiResult};
 use crate::pairing;
 use crate::sorting::{PayeeChoice, Sorter, payee_named};
 use crate::validate;
+
+/// The columns of an `import_batches` row, in the order `ImportBatch` reads them.
+macro_rules! batch_columns {
+    () => {
+        "id, account_id, file_name, file_sha256, profile, rows_read, added, duplicates, errors, first_date,
+         last_date, filled, conflicts, chain_links, chain_breaks, created_at"
+    };
+}
+
+mod bank;
+mod batch;
+
+pub use bank::ChainReport;
+pub use batch::{ImportBatch, batches, file_hash};
 
 /// The account a file is read for, and how.
 pub struct Target {
@@ -202,54 +219,6 @@ pub fn date_range(normalization: &Normalization) -> ApiResult<Option<(Date, Date
     Ok(range)
 }
 
-#[derive(Serialize, ToSchema, sqlx::FromRow)]
-pub struct ImportBatch {
-    id: Uuid,
-    account_id: Uuid,
-    file_name: String,
-    /// SHA-256 of the file, hexadecimal.
-    #[sqlx(try_from = "Vec<u8>")]
-    file_sha256: Hex,
-    profile: String,
-    /// Data rows in the file, the header excluded.
-    rows_read: i32,
-    added: i32,
-    duplicates: i32,
-    errors: i32,
-    /// The first and last date among the rows read, duplicates included; empty when no row could be read.
-    first_date: Option<Date>,
-    last_date: Option<Date>,
-    #[serde(with = "time::serde::rfc3339")]
-    created_at: OffsetDateTime,
-}
-
-#[derive(Serialize, ToSchema)]
-#[serde(transparent)]
-#[schema(value_type = String)]
-pub struct Hex(String);
-
-impl From<Vec<u8>> for Hex {
-    fn from(bytes: Vec<u8>) -> Hex {
-        use std::fmt::Write;
-        Hex(bytes.iter().fold(String::with_capacity(64), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        }))
-    }
-}
-
-/// SHA-256 of a file, hexadecimal.
-pub fn file_hash(file: &[u8]) -> String {
-    Hex::from(Sha256::digest(file).to_vec()).0
-}
-
-macro_rules! batch_columns {
-    () => {
-        "id, account_id, file_name, file_sha256, profile, rows_read, added, duplicates, errors, first_date,
-         last_date, created_at"
-    };
-}
-
 /// A statement file as it was uploaded.
 pub struct Upload<'a> {
     pub name: &'a str,
@@ -264,15 +233,15 @@ struct Destination<'a> {
     batch_id: Uuid,
 }
 
-/// Adds the transactions the account does not have yet, and records the import.
+/// Adds the transactions the account does not have yet, fills in the bank fields of those it has, checks the
+/// running balances, and records the import.
 pub async fn store(
     db: &PgPool,
     session: Session,
     target: &Target,
     upload: &Upload<'_>,
     normalization: &Normalization,
-) -> ApiResult<ImportBatch> {
-    let range = date_range(normalization)?;
+) -> ApiResult<(ImportBatch, Option<ChainReport>)> {
     let mut tx = db.begin().await?;
     // One import at a time per account, so two uploads of one file cannot both add it.
     sqlx::query("select id from accounts where id = $1 for update")
@@ -280,6 +249,9 @@ pub async fn store(
         .execute(&mut *tx)
         .await?;
     let known = known_ids(&mut tx, target.account_id, normalization).await?;
+    // Checked against the account as it was before this file.
+    let chain = bank::check_chain(&mut tx, target.account_id, normalization, &known).await?;
+    let fill = bank::fill_known(&mut tx, target.account_id, normalization).await?;
     let new: Vec<_> = normalization
         .transactions
         .iter()
@@ -287,30 +259,13 @@ pub async fn store(
         .collect();
     // New transactions are sorted by the rules as they are now; nothing already there is touched.
     let sorter = Sorter::load(&mut *tx, session.household_id).await?;
-    let count = |n: usize| {
-        i32::try_from(n)
-            .map_err(|_| ApiError::invalid("file_too_long", "the file has too many rows".to_owned()))
+    let outcome = Outcome {
+        normalization,
+        added: new.len(),
+        fill: &fill,
+        chain: chain.as_ref(),
     };
-    let batch: ImportBatch = sqlx::query_as(concat!(
-        "insert into import_batches (household_id, account_id, file_name, file_sha256, profile, rows_read, added,
-                                     duplicates, errors, first_date, last_date, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ",
-        batch_columns!()
-    ))
-    .bind(session.household_id)
-    .bind(target.account_id)
-    .bind(upload.name)
-    .bind(Sha256::digest(upload.bytes).to_vec())
-    .bind(&target.profile_id)
-    .bind(count(normalization.summary.rows)?)
-    .bind(count(new.len())?)
-    .bind(count(normalization.transactions.len() - new.len())?)
-    .bind(count(normalization.errors.len())?)
-    .bind(range.map(|r| r.0))
-    .bind(range.map(|r| r.1))
-    .bind(session.user_id)
-    .fetch_one(&mut *tx)
-    .await?;
+    let batch = record(&mut tx, session, target, upload, &outcome).await?;
     let to = Destination {
         session,
         target,
@@ -322,7 +277,57 @@ pub async fn store(
     // Legs of transfers this file completes are paired now; the counterpart usually came with an earlier file.
     pairing::pair_imported(&mut tx, session.household_id, batch.id).await?;
     tx.commit().await?;
-    Ok(batch)
+    Ok((batch, chain))
+}
+
+/// What an import did, for its record.
+struct Outcome<'a> {
+    normalization: &'a Normalization,
+    added: usize,
+    fill: &'a bank::Fill,
+    chain: Option<&'a ChainReport>,
+}
+
+/// The import's row in `import_batches`.
+async fn record(
+    tx: &mut PgConnection,
+    session: Session,
+    target: &Target,
+    upload: &Upload<'_>,
+    outcome: &Outcome<'_>,
+) -> ApiResult<ImportBatch> {
+    let normalization = outcome.normalization;
+    let range = date_range(normalization)?;
+    let count = |n: usize| {
+        i32::try_from(n)
+            .map_err(|_| ApiError::invalid("file_too_long", "the file has too many rows".to_owned()))
+    };
+    let chain = |n: fn(&ChainReport) -> usize| outcome.chain.map(n).map(count).transpose();
+    Ok(sqlx::query_as(concat!(
+        "insert into import_batches (household_id, account_id, file_name, file_sha256, profile, rows_read, added,
+                                     duplicates, errors, first_date, last_date, filled, conflicts, chain_links,
+                                     chain_breaks, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning ",
+        batch_columns!()
+    ))
+    .bind(session.household_id)
+    .bind(target.account_id)
+    .bind(upload.name)
+    .bind(Sha256::digest(upload.bytes).to_vec())
+    .bind(&target.profile_id)
+    .bind(count(normalization.summary.rows)?)
+    .bind(count(outcome.added)?)
+    .bind(count(normalization.transactions.len() - outcome.added)?)
+    .bind(count(normalization.errors.len())?)
+    .bind(range.map(|r| r.0))
+    .bind(range.map(|r| r.1))
+    .bind(count(outcome.fill.filled)?)
+    .bind(count(outcome.fill.conflicts)?)
+    .bind(chain(ChainReport::links)?)
+    .bind(chain(ChainReport::break_count)?)
+    .bind(session.user_id)
+    .fetch_one(&mut *tx)
+    .await?)
 }
 
 /// One new transaction of the file, sorted by the rules, with its leg on the account.
@@ -362,8 +367,9 @@ async fn insert_new(
     .await?;
     sqlx::query(
         "insert into legs (transaction_id, household_id, account_id, amount_minor, currency, posted_on,
-                           statement_text, external_id, import_batch_id)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                           statement_text, external_id, import_batch_id, bank_balance_minor, bank_reference,
+                           bank_type_code)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
     )
     .bind(id)
     .bind(household_id)
@@ -374,19 +380,10 @@ async fn insert_new(
     .bind(&transaction.description)
     .bind(&transaction.external_id)
     .bind(to.batch_id)
+    .bind(transaction.bank.balance.map(Amount::minor_units))
+    .bind(&transaction.bank.reference)
+    .bind(&transaction.bank.type_code)
     .execute(&mut *tx)
     .await?;
     Ok(())
-}
-
-/// The household's imports, newest first.
-pub async fn batches(db: &PgPool, household_id: Uuid) -> ApiResult<Vec<ImportBatch>> {
-    Ok(sqlx::query_as(concat!(
-        "select ",
-        batch_columns!(),
-        " from import_batches where household_id = $1 order by created_at desc, id"
-    ))
-    .bind(household_id)
-    .fetch_all(db)
-    .await?)
 }

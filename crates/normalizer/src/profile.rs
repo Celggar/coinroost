@@ -30,6 +30,15 @@ pub struct Columns {
     pub debit: Vec<String>,
     #[serde(default)]
     pub credit: Vec<String>,
+    /// The running balance the bank prints after each movement, kept to check that no movement is missing.
+    #[serde(default)]
+    pub balance: Vec<String>,
+    /// The bank's own reference for the movement. Leave it out when the bank prints the same value on every row.
+    #[serde(default)]
+    pub reference: Vec<String>,
+    /// The bank's own code for the kind of movement, kept as printed.
+    #[serde(default)]
+    pub type_code: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

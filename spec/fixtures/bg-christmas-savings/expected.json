@@ -4,6 +4,11 @@
   "profile": "bg-christmas-savings",
   "result": {
     "ambiguities": 0,
+    "chain": {
+      "breaks": [],
+      "links": 10,
+      "newest_first": false
+    },
     "errors": [
       {
         "row": 13
@@ -19,6 +24,8 @@
       {
         "amount": "150.00",
         "amount_minor": 15000,
+        "balance": "150.00",
+        "balance_minor": 15000,
         "date": "2026-06-05",
         "description": "DEPOSITO POR TRANSFERENCIA DESDE CUENTA 00-00-00-000001 REF 7001",
         "external_id": "8ee2ee798cf863077f14cf763278f70a"
@@ -26,6 +33,8 @@
       {
         "amount": "100.00",
         "amount_minor": 10000,
+        "balance": "250.00",
+        "balance_minor": 25000,
         "date": "2026-06-20",
         "description": "ABONO PROGRAMADO AHORRO NAVIDENO",
         "external_id": "56a8d6224f22765bda732c8868bff66a"
@@ -33,6 +42,8 @@
       {
         "amount": "100.00",
         "amount_minor": 10000,
+        "balance": "350.00",
+        "balance_minor": 35000,
         "date": "2026-06-20",
         "description": "ABONO PROGRAMADO AHORRO NAVIDENO",
         "external_id": "577f8cd7c2c091e24024ca68622774cf"
@@ -40,6 +51,8 @@
       {
         "amount": "0.37",
         "amount_minor": 37,
+        "balance": "350.37",
+        "balance_minor": 35037,
         "date": "2026-07-05",
         "description": "INTERESES GANADOS",
         "external_id": "cf508efeeaa4eec00d81c20c9ba642dd"
@@ -47,6 +60,8 @@
       {
         "amount": "100.00",
         "amount_minor": 10000,
+        "balance": "450.37",
+        "balance_minor": 45037,
         "date": "2026-07-20",
         "description": "ABONO PROGRAMADO AHORRO NAVIDENO",
         "external_id": "0bf491c2f6a7dabc5262a18b7fda6a79"
@@ -54,6 +69,8 @@
       {
         "amount": "2500.00",
         "amount_minor": 250000,
+        "balance": "2950.37",
+        "balance_minor": 295037,
         "date": "2026-08-02",
         "description": "DEPOSITO EN EFECTIVO SUCURSAL EJEMPLO",
         "external_id": "e00e83f738cdce009bb2e1ab2a80fb6a"
@@ -61,6 +78,8 @@
       {
         "amount": "100.00",
         "amount_minor": 10000,
+        "balance": "3050.37",
+        "balance_minor": 305037,
         "date": "2026-08-20",
         "description": "ABONO PROGRAMADO AHORRO NAVIDENO",
         "external_id": "22ad07de27041a4edda719d9ad7a0122"
@@ -68,6 +87,8 @@
       {
         "amount": "1.12",
         "amount_minor": 112,
+        "balance": "3051.49",
+        "balance_minor": 305149,
         "date": "2026-09-05",
         "description": "INTERESES GANADOS",
         "external_id": "71593328485bb33a9168b8d64d54cfe0"
@@ -75,6 +96,8 @@
       {
         "amount": "-2300.00",
         "amount_minor": -230000,
+        "balance": "751.49",
+        "balance_minor": 75149,
         "date": "2026-09-15",
         "description": "RETIRO PARCIAL A CUENTA PROPIA 00-00-00-000001 SOLICITADO EN LINEA",
         "external_id": "5f9c3e1df093671cb73c53d3b9853041"
@@ -82,6 +105,8 @@
       {
         "amount": "100.00",
         "amount_minor": 10000,
+        "balance": "851.49",
+        "balance_minor": 85149,
         "date": "2026-09-20",
         "description": "ABONO PROGRAMADO AHORRO NAVIDENO",
         "external_id": "f5f478b5ca01d7ad91665a5bd3a1939e"
@@ -89,6 +114,8 @@
       {
         "amount": "-1.50",
         "amount_minor": -150,
+        "balance": "849.99",
+        "balance_minor": 84999,
         "date": "2026-09-30",
         "description": "CARGO POR SERVICIO",
         "external_id": "cf92abaf659e5636bd3284a90f23a98e"

@@ -11,13 +11,25 @@ impl Normalization {
             .transactions
             .iter()
             .map(|t| {
-                json!({
+                let mut row = json!({
                     "date": t.date,
                     "amount": t.amount.to_string(),
                     "amount_minor": t.amount.minor_units(),
                     "description": t.description,
                     "external_id": t.external_id,
-                })
+                });
+                // The bank's own fields appear only when the bank printed them.
+                if let Some(balance) = t.bank.balance {
+                    row["balance"] = json!(balance.to_string());
+                    row["balance_minor"] = json!(balance.minor_units());
+                }
+                if let Some(reference) = &t.bank.reference {
+                    row["reference"] = json!(reference);
+                }
+                if let Some(code) = &t.bank.type_code {
+                    row["type_code"] = json!(code);
+                }
+                row
             })
             .collect();
         let errors: Vec<Value> = self
@@ -31,13 +43,26 @@ impl Normalization {
                 json!({ "row": e.row, "problem": problem })
             })
             .collect();
-        json!({
+        let mut report = json!({
             "fatal": null,
             "rows": self.summary.rows,
             "structural": self.summary.structural,
             "ambiguities": self.ambiguities.len(),
             "transactions": transactions,
             "errors": errors,
-        })
+        });
+        if let Some(chain) = &self.chain {
+            let breaks: Vec<Value> = chain
+                .breaks
+                .iter()
+                .map(|&i| json!([self.transactions[i].date, self.transactions[i + 1].date]))
+                .collect();
+            report["chain"] = json!({
+                "newest_first": chain.newest_first,
+                "links": chain.links,
+                "breaks": breaks,
+            });
+        }
+        report
     }
 }

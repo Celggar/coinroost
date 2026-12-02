@@ -5,7 +5,10 @@ One folder per case. Each holds:
 - `input.*` — a synthetic export with the real file's structure. Every name, reference and amount is invented.
 - `expected.json` — the reference output for that input: `profile` (an id from `spec/profiles/`), `namespace`
   (the account key that goes into `external_id`), `input`, and `result` with the transactions (amount as
-  written and in minor units, description, `external_id`), the error rows and the row counts.
+  written and in minor units, description, `external_id`; the running `balance`, the bank's `reference` and
+  `type_code` only when the profile reads them), the error rows, the row counts and, when the file prints
+  balances, the `chain`: whether the file lists the newest row first, how many neighbouring rows' balances follow
+  from one another (`links`) and the date pairs where they do not (`breaks`, a movement missing there).
 
 Every implementation of the normalizer must reproduce `result` exactly; `crates/normalizer/tests/fixtures.rs`
 checks the Rust one. Generated inputs keep their generator next to them (`coopeduc/make_input.py` writes
@@ -15,10 +18,10 @@ that stop short); every drawing must give the same table.
 
 | Folder | What it pins down |
 |---|---|
-| `bac-account` | Three-section CSV, windows-1252, quoted thousands, padded descriptions, equal rows on one day, an unreadable date |
+| `bac-account` | Three-section CSV, windows-1252, quoted thousands, padded descriptions, equal rows on one day, an unreadable date (the row it leaves out breaks the balance chain there), the bank's reference and code |
 | `coopeduc` | One transaction per PDF text line, the table header on every page, a line without amounts |
 | `coopeduc-word-gap` | Words separated by narrow `TJ` offsets instead of spaces: they join into one word, as in the reference |
 | `bac-card` | Card CSV with a header block and a summary block, a masked card number, purchases positive (sign inverted), rows without a date, quoted amounts, equal purchases on one day |
-| `bg-account` | XLSX with seven metadata rows above the header, one signed `Monto`, dates and numbers both as text and as cells, a blank row |
-| `bg-account-debit-credit` | The same account in the accounting layout: `Débito` already negative and `Crédito` |
+| `bg-account` | XLSX with seven metadata rows above the header, one signed `Monto`, dates and numbers both as text and as cells, a blank row, the same export time on rows of different days (only the date is kept), newest row first, a balance that does not follow (a break) |
+| `bg-account-debit-credit` | The same account in the accounting layout: `Débito` already negative and `Crédito`, the bank's `Transacción` code |
 | `bg-christmas-savings` | PDF table drawn with ruling lines: descriptions over several lines in one cell, Spanish month dates, a signed `Monto` with a dollar sign, the header repeated on the second page, an opening balance with a merged cell, an impossible date and an empty amount |

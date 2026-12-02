@@ -4,6 +4,7 @@
 # cell, so rows come from the table cells rather than from text lines. Monto is signed and printed with a
 # dollar sign (-$2,300.00 for a withdrawal); dates use Spanish month abbreviations (20-jun-2026). The header
 # row repeats on every page; rows whose first cell is not a date (header, opening balance) are left out.
+# Saldo, the running balance, is kept with each movement.
 id = "bg-christmas-savings"
 name = "Banco General Christmas savings statement (PDF)"
 format = "pdf"
@@ -22,6 +23,7 @@ row_start = '\s*\d{1,2}[-/]\w'
 date = ["fecha"]
 description = ["descripcion", "detalle", "concepto"]
 amount = ["monto", "importe", "valor"]
+balance = ["saldo"]
 
 [amounts]
 decimal = "."
