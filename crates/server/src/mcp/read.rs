@@ -109,9 +109,19 @@ async fn rows(client: &Client<'_>, list: &Value) -> Result<Value, Failure> {
                 .flatten()
                 .map(|l| {
                     let currency = l["currency"].as_str().unwrap_or("USD");
-                    json!({ "account": name_of(&accounts, &l["account_id"], "?"),
+                    let mut leg = json!({ "account": name_of(&accounts, &l["account_id"], "?"),
                             "amount": decimal(l["amount_minor"].as_i64().unwrap_or(0), currency),
-                            "currency": currency })
+                            "currency": currency });
+                    // What the bank printed besides the amount, when it did.
+                    if let Some(balance) = l["bank_balance_minor"].as_i64() {
+                        leg["bank_balance"] = json!(decimal(balance, currency));
+                    }
+                    for key in ["bank_reference", "bank_type_code"] {
+                        if l[key].is_string() {
+                            leg[key] = l[key].clone();
+                        }
+                    }
+                    leg
                 })
                 .collect();
             json!({ "id": t["id"], "date": t["date"], "description": t["description"],

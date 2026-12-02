@@ -94,6 +94,15 @@ pub struct Leg {
     /// The deduplication key of an imported leg.
     external_id: Option<String>,
     import_batch_id: Option<Uuid>,
+    /// The account's balance after this movement, as the bank printed it on the statement.
+    bank_balance_minor: Option<i64>,
+    /// The bank's own reference for the movement.
+    bank_reference: Option<String>,
+    /// The bank's own code for the kind of movement, as printed.
+    bank_type_code: Option<String>,
+    /// The amount in the currency it was made in, when the bank prints it (a card purchase abroad).
+    original_amount_minor: Option<i64>,
+    original_currency: Option<String>,
 }
 
 /// Who set a category or a payee.

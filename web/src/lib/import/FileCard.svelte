@@ -6,12 +6,13 @@
 	import { has, plural, t } from '#lib/i18n.svelte.ts';
 	import { FADED, followContent, lift, placeholder, rise, swapIn, vanish } from '#lib/motion.ts';
 	import { follow, nextAnswer } from '#lib/ui/hold-room.ts';
+	import BankCheck, { saysMore } from '#lib/import/BankCheck.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Money from '#lib/ui/Money.svelte';
 	import Tick from '#lib/ui/Tick.svelte';
 	import { scrollable } from '#lib/ui/scrollable.ts';
 	import { confetti } from '#lib/ui/confetti.ts';
-	import { notify } from '#lib/ui/notices.svelte.ts';
+	import { announce, notify } from '#lib/ui/notices.svelte.ts';
 
 	let {
 		file,
@@ -112,7 +113,7 @@
 			return;
 		}
 		report = data;
-		notify(added(data.batch.added, data.batch.duplicates));
+		(saysMore(data) ? announce : notify)(added(data.batch.added, data.batch.duplicates));
 		if (data.batch.added > 0) confetti('imported');
 		refreshCounts();
 		// The import button is gone: the focus goes to what it did, not to the page's start. The card stays the record
@@ -305,6 +306,7 @@
 						</div>
 					{/if}
 				</div>
+				<BankCheck {report} firstDate={reading.first_date} after={resultLine} />
 			</div>
 		{/if}
 	</div>

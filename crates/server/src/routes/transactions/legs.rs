@@ -13,7 +13,8 @@ pub(super) async fn attach_legs(db: &PgPool, household_id: Uuid, items: &mut [Tr
     let ids: Vec<Uuid> = items.iter().map(|t| t.id).collect();
     let legs: Vec<Leg> = sqlx::query_as(
         "select id, transaction_id, account_id, amount_minor, currency, posted_on, statement_text, external_id,
-                import_batch_id
+                import_batch_id, bank_balance_minor, bank_reference, bank_type_code, original_amount_minor,
+                original_currency
          from legs where household_id = $1 and transaction_id = any($2) order by amount_minor, id",
     )
     .bind(household_id)

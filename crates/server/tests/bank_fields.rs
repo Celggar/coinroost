@@ -84,6 +84,24 @@ async fn an_import_keeps_what_the_bank_prints(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(kept, 9);
+    // The API gives them on each leg, so every client (the web, the assistant tools) can show them.
+    let uri = format!("/api/v1/transactions?account_id={account}&limit=1000");
+    let (_, list) = api.call("GET", &uri, Some(&user.token), None).await;
+    let leg = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| &t["legs"][0])
+        .find(|l| l["bank_reference"] == "100001")
+        .unwrap();
+    assert_eq!(
+        [
+            &leg["bank_balance_minor"],
+            &leg["bank_type_code"],
+            &leg["original_amount_minor"]
+        ],
+        [&json!(38674), &json!("PT"), &Value::Null]
+    );
     // The row with an unreadable date is left out, so its neighbours' balances do not follow: a break there.
     assert_eq!(
         report["chain"],

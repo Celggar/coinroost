@@ -160,6 +160,25 @@ test('previews, imports, and re-importing adds nothing', async ({ context }) => 
 	// The card is the record of that import: it says what it added, like the notice, not «0 new».
 	await expect(count(card, say('file.added'))).toHaveText(String(transactions));
 	await expect(count(card, say('file.already'))).toHaveText('0');
+	// The row nobody can read leaves the bank's running balances unfollowed there: the card says where a transaction
+	// may be missing, and that the file went in all the same.
+	const day = (iso: string) =>
+		new Intl.DateTimeFormat('es-PA', {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric',
+			timeZone: 'UTC'
+		}).format(new Date(`${iso}T00:00:00Z`));
+	const warning = card.locator('.bank .notice.warn');
+	await expect(warning).toContainText(say('file.chain_warn'));
+	await expect(warning.getByRole('listitem')).toHaveText([
+		say('file.chain_between', { older: day('2026-05-18'), newer: day('2026-05-22') })
+	]);
+	// The card says the import in full where it happened, so no notice is drawn over it: one covered the warning's last
+	// line at 1440 px. (Whether the page moves to show the warning whole is judged on a preview at 1440×900: here the
+	// page already stands where it shows.)
+	await expect(page.locator('.notices .note')).toHaveCount(0);
+	await expect(warning).toBeInViewport({ ratio: 1 });
 
 	// The same file again: everything is already there, said once, with no import button to press.
 	await page.getByLabel(say('import.choose')).setInputFiles(statement);

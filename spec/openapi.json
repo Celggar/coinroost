@@ -4003,6 +4003,42 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "bank_balance_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The account's balance after this movement, as the bank printed it on the statement."
+          },
+          "bank_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The bank's own reference for the movement."
+          },
+          "bank_type_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The bank's own code for the kind of movement, as printed."
+          },
+          "original_amount_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The amount in the currency it was made in, when the bank prints it (a card purchase abroad)."
+          },
+          "original_currency": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

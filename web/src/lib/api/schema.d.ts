@@ -1154,6 +1154,21 @@ export interface components {
             external_id?: string | null;
             /** Format: uuid */
             import_batch_id?: string | null;
+            /**
+             * Format: int64
+             * @description The account's balance after this movement, as the bank printed it on the statement.
+             */
+            bank_balance_minor?: number | null;
+            /** @description The bank's own reference for the movement. */
+            bank_reference?: string | null;
+            /** @description The bank's own code for the kind of movement, as printed. */
+            bank_type_code?: string | null;
+            /**
+             * Format: int64
+             * @description The amount in the currency it was made in, when the bank prints it (a card purchase abroad).
+             */
+            original_amount_minor?: number | null;
+            original_currency?: string | null;
         };
         LogIn: {
             email: string;
