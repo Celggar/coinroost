@@ -1,12 +1,14 @@
 //! A statement line that books a pending movement confirms it instead of adding a second one.
 //!
 //! A purchase alert becomes a pending movement on the card's account (see [`crate::mail`]). When the statement that
-//! books it is imported, the line with the same amount within [`WINDOW_DAYS`] of the alert's date takes that
-//! movement over: the leg becomes booked with the line's date, text, id and bank fields, and the transaction keeps
-//! its category, payee and the moment the alert gave. The nearest date wins, then the earliest alert.
+//! books it is imported, a line with the same amount dated on the alert's day or up to [`WINDOW_DAYS`] after it
+//! takes that movement over: the leg becomes booked with the line's date, text, id and bank fields, and the
+//! transaction keeps its category, payee and the moment the alert gave. The nearest date wins, then the earliest
+//! alert.
 //!
-//! The window is measured: on 134 alerts against their statements, 116 lines were dated the alert's day, 13 a day
-//! later, 2 two days later and 1 four days later (2026-12-07).
+//! The window is measured on 132 alerts against their statements (2026-12-07): lines were dated the alert's day
+//! (115), a day later (13), two (2) and four days later (1), never before. A window open both ways matched one alert
+//! to another merchant's line of the same amount four days earlier, while the alert's own line came in as new.
 
 use coinroost_normalizer::{Normalization, Transaction};
 use sqlx::PgConnection;
@@ -15,7 +17,7 @@ use uuid::Uuid;
 use super::{Destination, parse_date};
 use crate::error::ApiResult;
 
-/// How many days apart an alert and the line that books it may be dated.
+/// How many days after its alert the line that books it may be dated.
 pub const WINDOW_DAYS: i32 = 5;
 
 /// Books the account's pending movement this line confirms, if there is one.
@@ -29,8 +31,8 @@ pub(super) async fn book_pending(
         "with found as (
              select id from legs
              where account_id = $1 and status = 'pending' and amount_minor = $2
-               and posted_on between $3::date - $4 and $3::date + $4
-             order by abs(posted_on - $3::date), authorized_at, id
+               and posted_on between $3::date - $4 and $3::date
+             order by $3::date - posted_on, authorized_at, id
              limit 1 for update)
          update legs set status = 'booked', posted_on = $3, statement_text = $5, external_id = $6,
                          import_batch_id = $7, bank_balance_minor = $8, bank_reference = $9, bank_type_code = $10

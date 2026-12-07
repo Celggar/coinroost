@@ -195,8 +195,8 @@ async fn record_alert(
         "with found as (
              select id from legs
              where account_id = $1 and status = 'booked' and amount_minor = $2 and authorized_at is null
-               and posted_on between $3::date - $4 and $3::date + $4
-             order by abs(posted_on - $3::date), id limit 1 for update)
+               and posted_on between $3::date and $3::date + $4
+             order by posted_on - $3::date, id limit 1 for update)
          update legs set authorized_at = $5, source_mail_id = $6 from found where legs.id = found.id
          returning legs.id",
     )

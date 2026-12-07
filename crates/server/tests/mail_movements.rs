@@ -168,6 +168,8 @@ async fn alerts_wait_pending_and_their_statement_lines_confirm_them(db: PgPool) 
         ("CAFE DE PRUEBA", "4.50", "2026/11/03-16:02:41"),
         ("FARMACIA FICTICIA", "19.99", "2026/11/16-22:30:05"),
         ("TIENDA QUE NO COBRO", "12.34", "2026/11/20-10:00:00"),
+        // Another merchant for the amount of a line dated three days before it: a line never comes before its alert.
+        ("OTRA TIENDA", "40", "2026/11/28-09:00:00"),
         ("COMPRA RECIENTE", "8", "2026/12/02-18:00:00"),
     ] {
         let outcome = read(
@@ -180,7 +182,7 @@ async fn alerts_wait_pending_and_their_statement_lines_confirm_them(db: PgPool) 
         assert_eq!((outcome.code, outcome.detail.as_str()), ("alert", "pending"));
     }
     let before = legs(&api, &user).await;
-    assert_eq!(before.len(), 6);
+    assert_eq!(before.len(), 7);
     assert!(before.iter().all(|l| l["status"] == "pending"));
     let pharmacy = find(&before, -1999, "FARMACIA FICTICIA")[0];
     // 22:30:05 on the bank's clock (UTC-6), the bank's own date kept.
@@ -220,7 +222,7 @@ async fn alerts_wait_pending_and_their_statement_lines_confirm_them(db: PgPool) 
         (Some(3), Some(9))
     );
     let after = legs(&api, &user).await;
-    assert_eq!(after.len(), 15, "12 lines and the three alerts no line booked");
+    assert_eq!(after.len(), 16, "12 lines and the four alerts no line booked");
     let coffees = find(&after, -450, "CAFE DE PRUEBA");
     let booked: Vec<_> = coffees.iter().filter(|l| l["status"] == "booked").collect();
     assert_eq!(booked.len(), 2);
@@ -248,6 +250,16 @@ async fn alerts_wait_pending_and_their_statement_lines_confirm_them(db: PgPool) 
         (missing["status"].as_str(), missing["not_on_statement"].as_bool()),
         (Some("pending"), Some(true))
     );
+    let other = find(&after, -4000, "OTRA TIENDA")[0];
+    assert_eq!(
+        (other["status"].as_str(), other["not_on_statement"].as_bool()),
+        (Some("pending"), Some(true))
+    );
+    let fuel = find(&after, -4000, "GASOLINERA INVENTADA")[0];
+    assert!(
+        fuel["authorized_at"].is_null(),
+        "the earlier line is not the alert's"
+    );
     let recent = find(&after, -800, "COMPRA RECIENTE")[0];
     assert_eq!(
         (recent["status"].as_str(), recent["not_on_statement"].as_bool()),
@@ -265,7 +277,7 @@ async fn alerts_wait_pending_and_their_statement_lines_confirm_them(db: PgPool) 
             (Some(0), Some(0))
         );
     }
-    assert_eq!(legs(&api, &user).await.len(), 15);
+    assert_eq!(legs(&api, &user).await.len(), 16);
 }
 
 #[sqlx::test]
