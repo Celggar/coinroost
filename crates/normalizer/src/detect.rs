@@ -170,7 +170,7 @@ fn number_hashes(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The first four digits of a masked card number such as `3702-40**-****-9013`.
+/// The first four digits of a masked card number such as `3700-00**-****-0000`.
 fn card_prefix(text: &str) -> Option<String> {
     static CARD: std::sync::LazyLock<Regex> =
         std::sync::LazyLock::new(|| Regex::new(r"(\d{4})-\d{2}\*").expect("valid pattern"));
@@ -211,11 +211,11 @@ mod tests {
 
     #[test]
     fn tells_cards_apart_by_network_prefix() {
-        let header = "Product, Name, Date, Minimum payment/due date\n3702-40**-****-9013, JANE DOE";
+        let header = "Product, Name, Date, Minimum payment/due date\n3700-00**-****-0000, JANE DOE";
         assert_eq!(detect(header, FileFormat::Csv), Detection::Found("card_a".into()));
-        let visa = header.replace("3702-40", "4111-11");
+        let visa = header.replace("3700-00", "4111-11");
         assert_eq!(detect(&visa, FileFormat::Csv), Detection::Found("card_v".into()));
-        let masked = header.replace("3702-40**", "****-****");
+        let masked = header.replace("3700-00**", "****-****");
         assert_eq!(
             detect(&masked, FileFormat::Csv),
             Detection::Ambiguous(vec!["card_a".into(), "card_v".into()])
