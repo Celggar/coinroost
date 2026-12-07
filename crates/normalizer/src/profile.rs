@@ -150,7 +150,7 @@ pub struct Profile {
     pub xlsx: Option<Xlsx>,
     #[serde(default)]
     pub pdf: Option<Pdf>,
-    /// Where a card statement prints its summary; read from CSV files only.
+    /// Where a card statement prints its summary; read from CSV files and PDF text lines.
     #[serde(default)]
     pub statement: Option<StatementFields>,
 }
@@ -174,6 +174,13 @@ pub struct StatementFields {
     pub previous_balance: Option<Locator>,
     #[serde(default)]
     pub closing_balance: Option<Locator>,
+    /// Patterns whose first group is the last four digits of a card or account number the statement prints; every
+    /// match counts, in the order printed.
+    #[serde(default)]
+    pub last4: Vec<String>,
+    /// The statement checks itself: the previous balance plus the movements must give the closing balance.
+    #[serde(default)]
+    pub check: bool,
 }
 
 /// How one statement field is found; texts are compared in their folded form, first match only.
@@ -186,12 +193,15 @@ pub enum Locator {
     Beside(String),
     /// What follows this text in the first cell that starts with it.
     After(String),
+    /// The first group of this regular expression in the first record (its cells joined by a space) it matches.
+    Pattern(String),
 }
 
 /// The profiles shipped with the library, one per file in `spec/profiles/`.
 const BUILTIN: &[&str] = &[
     include_str!("../../../spec/profiles/bac-account.toml"),
     include_str!("../../../spec/profiles/bac-card.toml"),
+    include_str!("../../../spec/profiles/bac-card-pdf.toml"),
     include_str!("../../../spec/profiles/bg-account.toml"),
     include_str!("../../../spec/profiles/bg-christmas-savings.toml"),
     include_str!("../../../spec/profiles/coopeduc.toml"),
@@ -239,11 +249,51 @@ impl Profile {
             FileFormat::Xlsx if self.csv.is_some() || self.pdf.is_some() => {
                 Err(format!("{}: an xlsx profile takes only [xlsx]", self.id))
             }
-            FileFormat::Pdf | FileFormat::Xlsx if self.statement.is_some() => {
-                Err(format!("{}: [statement] is read from csv files only", self.id))
+            FileFormat::Xlsx | FileFormat::Pdf
+                if self.statement.is_some() && !matches!(self.pdf, Some(Pdf::Lines { .. })) =>
+            {
+                Err(format!(
+                    "{}: [statement] is read from csv files and pdf text lines only",
+                    self.id
+                ))
             }
-            _ => Ok(()),
+            _ => self.statement.as_ref().map_or(Ok(()), |s| s.validate(&self.id)),
         }
+    }
+}
+
+impl StatementFields {
+    fn validate(&self, id: &str) -> Result<(), String> {
+        let locators = [
+            Some(&self.cut_date),
+            self.number.as_ref(),
+            self.minimum.as_ref(),
+            self.minimum_due.as_ref(),
+            self.cash.as_ref(),
+            self.cash_due.as_ref(),
+            self.previous_balance.as_ref(),
+            self.closing_balance.as_ref(),
+        ];
+        let patterns = locators
+            .into_iter()
+            .flatten()
+            .filter_map(|l| match l {
+                Locator::Pattern(p) => Some(p),
+                _ => None,
+            })
+            .chain(&self.last4);
+        for pattern in patterns {
+            let compiled = regex::Regex::new(pattern).map_err(|e| format!("{id}: {e}"))?;
+            if compiled.captures_len() < 2 {
+                return Err(format!("{id}: the pattern {pattern} needs a group"));
+            }
+        }
+        if self.check && (self.previous_balance.is_none() || self.closing_balance.is_none()) {
+            return Err(format!(
+                "{id}: a statement that checks itself needs both balances"
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -259,6 +309,7 @@ mod tests {
             [
                 "bac-account",
                 "bac-card",
+                "bac-card-pdf",
                 "bg-account",
                 "bg-christmas-savings",
                 "coopeduc"

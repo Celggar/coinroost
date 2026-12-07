@@ -1,0 +1,40 @@
+# BAC Credomatic (Panama): credit card statement, the PDF the bank mails each month (one per card account).
+#
+# One text line per movement: day, month name and year (`3/NOV/2026`), the bank's reference, the merchant, and the
+# amount with a dollar sign. Purchases are positive and credits carry a trailing minus, so the sign is inverted;
+# amounts under a dollar print no leading zero (`$.45`). The summary on the first page holds the cut date, the
+# payments due and the balance; the detail block opens with the previous balance and the card's masked number and
+# closes with the new balance, so the statement checks itself: previous balance + movements = new balance.
+id = "bac-card-pdf"
+name = "BAC credit card statement (PDF)"
+format = "pdf"
+currency = "USD"
+kind = "credit_card"
+
+[detect]
+all = ["resumen de estado de cuenta de tarjeta de credito", "detalle de cuenta"]
+
+[pdf]
+strategy = "lines"
+row_start = '^\s*\d{1,2}/[A-Z]{3}/\d{4}\s'
+row = '^\s*(?P<date>\d{1,2}/[A-Z]{3}/\d{4})\s+(?P<reference>\d{6,})\s+(?P<description>.+?)\s+(?P<amount>\$[\d,]*\.\d{2}-?)\s*$'
+
+[amounts]
+decimal = "."
+thousands = ","
+invert_sign = true
+
+[dates]
+formats = ["%d-%m-%Y", "%d/%m/%Y"]
+
+# As printed: owed is positive, a balance in the holder's favour carries a trailing minus.
+[statement]
+check = true
+cut_date = { pattern = 'Fecha de Corte (\d{2}/\d{2}/\d{4})' }
+minimum = { pattern = 'Pago M\S+nimo (\$[\d,]*\.\d{2}-?)' }
+minimum_due = { pattern = 'Fecha L\S+mite de Pago (\d{1,2}/[A-Z]{3}/\d{4})' }
+cash = { pattern = 'Pago de Contado (\$[\d,]*\.\d{2}-?)' }
+cash_due = { pattern = 'Pago de Contado (\d{1,2}/[A-Z]{3}/\d{4})' }
+previous_balance = { pattern = '^\s*Saldo Anterior (\$[\d,]*\.\d{2}-?)\s*$' }
+closing_balance = { pattern = 'Cuenta \d{4}-\*{4}-\*{4}-\d{4} Saldo (\$[\d,]*\.\d{2}-?)' }
+last4 = ['Cuenta \d{4}-\*{4}-\*{4}-(\d{4})', '^\s*\*{12}(\d{4})\s*$']

@@ -90,8 +90,8 @@ fn days_in_month(year: u32, month: u32) -> u32 {
     }
 }
 
-/// Tries each format in order. Dates written with a Spanish month abbreviation (`20-jun-2026`) are also
-/// tried with the month as a number (`20-06-2026`).
+/// Tries each format in order. Dates written with a Spanish month abbreviation (`20-jun-2026`, `3/DIC/2026`) are
+/// also tried with the month as a number and dashes (`20-06-2026`, `3-12-2026`).
 pub fn parse_date(value: &str, formats: &[DateFormat]) -> Option<String> {
     let value = crate::text::strip(value);
     if value.is_empty() {
@@ -105,7 +105,7 @@ pub fn parse_date(value: &str, formats: &[DateFormat]) -> Option<String> {
 
 fn spanish_month_to_number(value: &str) -> Option<String> {
     static PATTERN: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
-        Regex::new(r"^(\d{1,2})[- ]([A-Za-z\u{c1}-\u{fa}ñÑ]{3})\.?[- ](\d{4})\n?$").expect("valid pattern")
+        Regex::new(r"^(\d{1,2})[-/ ]([A-Za-z\u{c1}-\u{fa}ñÑ]{3})\.?[-/ ](\d{4})\n?$").expect("valid pattern")
     });
     let captures = PATTERN.captures(value)?;
     let month = match fold(&captures[2]).as_str() {
@@ -165,5 +165,8 @@ mod tests {
         assert_eq!(parse_date("20-jun-2026", &numeric).as_deref(), Some("2026-06-20"));
         assert_eq!(parse_date("13-DIC-2024", &numeric).as_deref(), Some("2024-12-13"));
         assert_eq!(parse_date("xx-zzz-2026", &numeric), None);
+        // BAC's card statement PDF: slashes, a one-digit day.
+        assert_eq!(parse_date("1/NOV/2026", &numeric).as_deref(), Some("2026-11-01"));
+        assert_eq!(parse_date("18/SET/2026", &numeric).as_deref(), Some("2026-09-18"));
     }
 }

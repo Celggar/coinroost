@@ -81,5 +81,7 @@ fn statement_json(statement: &crate::Statement) -> Value {
         "cash_due": statement.cash_due,
         "previous_balance_minor": minor(statement.previous_balance),
         "closing_balance_minor": minor(statement.closing_balance),
+        "last4": statement.last4,
+        "difference_minor": minor(statement.difference),
     })
 }

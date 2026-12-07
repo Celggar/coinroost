@@ -1,0 +1,125 @@
+{
+  "profile": "bac-card-pdf",
+  "namespace": "card_x",
+  "input": "input.pdf",
+  "result": {
+    "ambiguities": 0,
+    "errors": [],
+    "fatal": null,
+    "rows": 12,
+    "structural": 0,
+    "transactions": [
+      {
+        "amount": "-84.15",
+        "amount_minor": -8415,
+        "date": "2026-11-03",
+        "description": "SUPERMERCADO EJEMPLO CIUDAD",
+        "external_id": "fff5c6f1f39f09dc6d1e838ddaa95fdb",
+        "reference": "700000000001"
+      },
+      {
+        "amount": "-4.50",
+        "amount_minor": -450,
+        "date": "2026-11-03",
+        "description": "CAFE DE PRUEBA",
+        "external_id": "74d4025d2e9a51d229eef940b99a2384",
+        "reference": "700000000002"
+      },
+      {
+        "amount": "-4.50",
+        "amount_minor": -450,
+        "date": "2026-11-03",
+        "description": "CAFE DE PRUEBA",
+        "external_id": "ff8f331e0de6d79a0b8a32d637c76d15",
+        "reference": "700000000003"
+      },
+      {
+        "amount": "-0.45",
+        "amount_minor": -45,
+        "date": "2026-11-07",
+        "description": "PROTECCION ROBO 000000*****0000",
+        "external_id": "d8692faa27b60417295840a9ffc4547c",
+        "reference": "700000000004"
+      },
+      {
+        "amount": "-1234.56",
+        "amount_minor": -123456,
+        "date": "2026-11-12",
+        "description": "ELECTRONICA DEMO PANAMÁ",
+        "external_id": "904302db3f5e465909180a4604e82685",
+        "reference": "700000000005"
+      },
+      {
+        "amount": "250.00",
+        "amount_minor": 25000,
+        "date": "2026-11-15",
+        "description": "PAGO RECIBIDO...000",
+        "external_id": "c9cb953570ba1ccfbd51891251750ba2",
+        "reference": "7000000000006"
+      },
+      {
+        "amount": "-19.99",
+        "amount_minor": -1999,
+        "date": "2026-11-18",
+        "description": "FARMACIA FICTICIA",
+        "external_id": "4de7ba27344b04e960aa9b847cb96d47",
+        "reference": "700000000007"
+      },
+      {
+        "amount": "35.00",
+        "amount_minor": 3500,
+        "date": "2026-11-21",
+        "description": "DEVOLUCION TIENDA MODELO",
+        "external_id": "6d4d53e2d933ed28e3a683e65cc48646",
+        "reference": "700000000008"
+      },
+      {
+        "amount": "-40.00",
+        "amount_minor": -4000,
+        "date": "2026-11-25",
+        "description": "GASOLINERA INVENTADA",
+        "external_id": "e0a73b451a37f27a57d1c57313d625b4",
+        "reference": "700000000009"
+      },
+      {
+        "amount": "-27.10",
+        "amount_minor": -2710,
+        "date": "2026-11-30",
+        "description": "RESTAURANTE SIMULADO",
+        "external_id": "33b6666ace6711d00bc585e5148ccbca",
+        "reference": "700000000010"
+      },
+      {
+        "amount": "-61.95",
+        "amount_minor": -6195,
+        "date": "2026-12-02",
+        "description": "LUZ DEMO (PS) 00000000",
+        "external_id": "7d8fbe7520a03b41bef55e8ccfe77a27",
+        "reference": "700000000011"
+      },
+      {
+        "amount": "-65.00",
+        "amount_minor": -6500,
+        "date": "2026-12-03",
+        "description": "SUPERMERCADO EJEMPLO CIUDAD",
+        "external_id": "1da4c87fa2bf34249e4e153b012673e4",
+        "reference": "700000000012"
+      }
+    ],
+    "statement": {
+      "cash_due": "2026-12-22",
+      "cash_minor": 150720,
+      "closing_balance_minor": 150720,
+      "cut_date": "2026-12-03",
+      "difference_minor": 0,
+      "last4": [
+        "1111",
+        "2222"
+      ],
+      "minimum_due": "2026-12-22",
+      "minimum_minor": 5500,
+      "number": null,
+      "previous_balance_minor": 25000
+    }
+  }
+}

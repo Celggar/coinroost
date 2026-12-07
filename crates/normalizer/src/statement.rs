@@ -5,11 +5,13 @@
 //! Amounts are kept as the statement prints them, so on a card what is owed is positive and a credit in the
 //! holder's favour negative: the opposite of the ledger's sign for the card's account.
 
+use crate::Transaction;
 use crate::amount::Amount;
 use crate::date::{DateFormat, parse_date};
 use crate::normalize::parse_amount;
 use crate::profile::{Locator, Profile, StatementFields};
 use crate::text::{fold, strip};
+use regex::Regex;
 
 /// One statement's summary. There is no statement without a cut date.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +29,11 @@ pub struct Statement {
     pub previous_balance: Option<Amount>,
     /// The balance on the cut date.
     pub closing_balance: Option<Amount>,
+    /// The last four digits of the card and account numbers it prints, in order, each once.
+    pub last4: Vec<String>,
+    /// For a statement that checks itself: the closing balance minus the previous balance and the movements, as
+    /// printed (zero when they agree). None when the profile asks for no check.
+    pub difference: Option<Amount>,
 }
 
 /// Reads the statement's summary out of every record of the file. None when the profile reads none or the file has
@@ -47,6 +54,8 @@ pub(crate) fn read(records: &[Vec<String>], profile: &Profile, formats: &[DateFo
         cash_due,
         previous_balance,
         closing_balance,
+        last4,
+        check: _,
     } = fields;
     Some(Statement {
         number: text(number),
@@ -57,7 +66,41 @@ pub(crate) fn read(records: &[Vec<String>], profile: &Profile, formats: &[DateFo
         cash_due: date(cash_due),
         previous_balance: amount(previous_balance),
         closing_balance: amount(closing_balance),
+        last4: numbers(records, last4),
+        difference: None,
     })
+}
+
+/// Closing balance minus previous balance minus the movements, all as the statement prints them (a card prints what
+/// is owed as positive, the opposite of the ledger's sign).
+pub(crate) fn difference(statement: &Statement, rows: &[Transaction], profile: &Profile) -> Option<Amount> {
+    let (previous, closing) = (statement.previous_balance?, statement.closing_balance?);
+    let ledger = rows.iter().fold(Amount::ZERO, |sum, row| sum + row.amount);
+    let printed = if profile.amounts.invert_sign {
+        ledger.negate()
+    } else {
+        ledger
+    };
+    Some(closing + previous.negate() + printed.negate())
+}
+
+/// The first group of every match of the patterns, record by record, each value once.
+fn numbers(records: &[Vec<String>], patterns: &[String]) -> Vec<String> {
+    let patterns: Vec<Regex> = patterns.iter().filter_map(|p| Regex::new(p).ok()).collect();
+    let mut found: Vec<String> = Vec::new();
+    for record in records {
+        let line = record.join(" ");
+        for pattern in &patterns {
+            for captures in pattern.captures_iter(&line) {
+                if let Some(value) = captures.get(1).map(|m| m.as_str().to_owned())
+                    && !found.contains(&value)
+                {
+                    found.push(value);
+                }
+            }
+        }
+    }
+    found
 }
 
 /// The text a locator points at, from the first cell that matches it; cells are compared in their folded form.
@@ -81,6 +124,13 @@ fn find(records: &[Vec<String>], locator: &Locator) -> Option<String> {
                     .cloned()
             })
         }
+        Locator::Pattern(pattern) => {
+            let pattern = Regex::new(pattern).ok()?;
+            records.iter().find_map(|record| {
+                let line = record.join(" ");
+                Some(pattern.captures(&line)?.get(1)?.as_str().to_owned())
+            })
+        }
         Locator::After(prefix) => {
             let prefix = fold(prefix);
             records
@@ -95,7 +145,7 @@ fn find(records: &[Vec<String>], locator: &Locator) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Locator, find};
+    use super::{Locator, find, numbers};
 
     fn records() -> Vec<Vec<String>> {
         [
@@ -124,6 +174,30 @@ mod tests {
     fn a_label_reads_the_last_filled_cell_of_its_row() {
         let found = find(&records(), &Locator::Beside("PREVIOUS BALANCE".into()));
         assert_eq!(found.as_deref(), Some("-50.00"));
+    }
+
+    #[test]
+    fn a_pattern_reads_its_first_group_from_the_first_matching_record() {
+        let found = find(&records(), &Locator::Pattern(r"ESTADO DE CUENTA: (\d+)$".into()));
+        assert_eq!(found.as_deref(), Some("202605"));
+        // Cells are joined by a space, so a pattern can span them.
+        let found = find(&records(), &Locator::Pattern(r"^X (\S+) ".into()));
+        assert_eq!(found.as_deref(), Some("03/05/2026"));
+        assert_eq!(find(&records(), &Locator::Pattern("(nowhere)".into())), None);
+    }
+
+    #[test]
+    fn card_numbers_come_once_each_in_the_order_printed() {
+        let lines: Vec<Vec<String>> = [
+            "Account 1111-****-****-4321",
+            "************8765",
+            "************8765",
+        ]
+        .into_iter()
+        .map(|l| vec![l.to_owned()])
+        .collect();
+        let patterns = [r"-(\d{4})$".to_owned(), r"^\*{12}(\d{4})$".to_owned()];
+        assert_eq!(numbers(&lines, &patterns), ["4321", "8765"]);
     }
 
     #[test]

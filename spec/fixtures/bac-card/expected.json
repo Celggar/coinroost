@@ -67,7 +67,9 @@
       "cash_minor": 11564,
       "cash_due": "2026-05-19",
       "previous_balance_minor": -5000,
-      "closing_balance_minor": 112850
+      "closing_balance_minor": 112850,
+      "last4": [],
+      "difference_minor": null
     }
   }
 }

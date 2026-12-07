@@ -23,8 +23,22 @@ pub fn normalize(bytes: &[u8], profile: &Profile, namespace: &str) -> Result<Nor
         run.row(index + 2, row, &table.headers);
     }
     let mut normalization = run.finish(table.rows.len(), &formats);
-    if let (Some(_), Some(settings)) = (&profile.statement, &profile.csv) {
-        normalization.statement = statement::read(&csv::records(bytes, settings), profile, &formats);
+    if let Some(fields) = &profile.statement {
+        let records = match (&profile.csv, &profile.pdf) {
+            (Some(settings), _) => csv::records(bytes, settings),
+            (None, Some(Pdf::Lines { .. })) => pdf::read_lines(bytes)
+                .map_err(Error::Unreadable)?
+                .into_iter()
+                .map(|line| vec![line])
+                .collect(),
+            _ => Vec::new(),
+        };
+        normalization.statement = statement::read(&records, profile, &formats).map(|mut found| {
+            if fields.check {
+                found.difference = statement::difference(&found, &normalization.transactions, profile);
+            }
+            found
+        });
     }
     Ok(normalization)
 }
