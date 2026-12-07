@@ -47,7 +47,8 @@ const USAGE: &str = "usage: coinroost-server serve | migrate | user add <email> 
        | token add <email> --name <label> [--read-only | --mail-only] | token revoke <email> --name <label> | openapi
        | firefly fetch --out <dir> | firefly import <dir> --household <id> --accounts <map.json>
        | firefly check <dir> --household <id> --accounts <map.json>
-       | imports attach --household <id> < file | imports rederive [--apply]";
+       | imports attach --household <id> < file | imports rederive [--apply]
+       | mail check < message | mail read | mail ingest --household <id> <file.eml>…";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -83,6 +84,7 @@ async fn main() -> ExitCode {
             Ok(id) => attach_file(id).await,
             Err(e) => Err(format!("--household: {e}")),
         },
+        ["mail", rest @ ..] => mail(rest).await,
         ["imports", "rederive"] => rederive(false).await,
         ["imports", "rederive", "--apply"] => rederive(true).await,
         ["firefly", "fetch", "--out", dir] => firefly_fetch(dir).await,
@@ -107,6 +109,14 @@ async fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// `mail check` needs no database; the other mail commands do.
+async fn mail(args: &[&str]) -> Result<(), String> {
+    if args == ["check"] {
+        return coinroost_server::mail::cli::check().await;
+    }
+    coinroost_server::mail::cli::run(&connect().await?, args).await
 }
 
 fn print_contract() -> Result<(), String> {
@@ -169,6 +179,8 @@ async fn serve() -> Result<(), String> {
             ));
         }
     };
+    // Mail kept while the server was down, or not read yet, is read now.
+    coinroost_server::mail::cli::read_in_background(db.clone());
     let state = AppState { db, first_account };
     let routes = mcp::router(state.clone(), &hosts).merge(app(state, web.as_deref()));
     axum::serve(listener, routes)

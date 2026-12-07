@@ -25,6 +25,11 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
 iso_currency = "0.7.1"
+# Who sent a bank's mail: DKIM and ARC (RFC 6376, RFC 8617). Pinned, as rmcp is: a release waits two weeks before it
+# is taken. Pure-Rust crypto, so the build needs no C toolchain.
+mail-auth = { version = "=0.16.0", default-features = false, features = ["rust-crypto", "dns-hickory", "arc"] }
+# Reading a message's parts and attachments; mail-auth uses the same crate.
+mail-parser = { version = "=1.0.2", features = ["full_encoding"] }
 qrcodegen = "1.8.0"
 rand = "0.10.3"
 # The MCP SDK, pinned: releases come weekly and a new one waits a week before it is taken.

@@ -145,6 +145,10 @@ async fn import_file(
         bytes: &file,
     };
     let (batch, chain) = import::store(&state.db, session, &target, &upload, &normalization).await?;
+    if normalization.statement.is_some() {
+        // The statement may have taught the account its card numbers: mail waiting for an account is read again.
+        crate::mail::cli::read_in_background(state.db.clone());
+    }
     let row_errors = import::failures(&normalization);
     Ok((
         StatusCode::CREATED,

@@ -11,7 +11,7 @@ mod feedback;
 pub mod firefly;
 mod import;
 pub mod invites;
-mod mail;
+pub mod mail;
 pub mod mcp;
 mod pairing;
 pub mod recovery;

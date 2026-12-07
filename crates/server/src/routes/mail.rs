@@ -45,6 +45,7 @@ async fn deliver_mail(State(state): State<AppState>, caller: MailToken, raw: Byt
     if kept.new {
         // A line for whoever watches the server's log; never what the message says.
         eprintln!("mail {}: {} bytes", kept.id, raw.len());
+        mail::cli::read_in_background(state.db.clone());
     }
     let status = if kept.new {
         StatusCode::CREATED

@@ -20,7 +20,7 @@ mod legs;
 #[macro_use]
 mod page;
 mod sums;
-use legs::{attach_legs, check_legs};
+use legs::{LegStatus, attach_legs, check_legs};
 use page::Cursor;
 use sums::CurrencySum;
 
@@ -103,6 +103,15 @@ pub struct Leg {
     /// The amount in the currency it was made in, when the bank prints it (a card purchase abroad).
     original_amount_minor: Option<i64>,
     original_currency: Option<String>,
+    /// `pending` while only the bank's purchase alert vouches for it; `booked` once a statement or file does.
+    status: LegStatus,
+    /// When the bank authorized it, as its purchase alert said.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    authorized_at: Option<time::OffsetDateTime>,
+    /// Pending, though a statement of the account imported since should have booked it: worth a look (the amount
+    /// changed, or the purchase was undone).
+    not_on_statement: bool,
 }
 
 /// Who set a category or a payee.

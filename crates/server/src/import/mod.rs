@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 use axum::body::Bytes;
 use coinroost_normalizer::detect::{AccountRule, Detection, detect};
-use coinroost_normalizer::{Amount, Normalization, Profile, RowProblem, normalize};
+use coinroost_normalizer::{Normalization, Profile, RowProblem, normalize};
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 use time::Date;
@@ -24,19 +24,21 @@ use uuid::Uuid;
 use crate::auth::Session;
 use crate::error::{ApiError, ApiResult};
 use crate::pairing;
-use crate::sorting::{PayeeChoice, Sorter, payee_named};
+use crate::sorting::Sorter;
 use crate::validate;
 
 /// The columns of an `import_batches` row, in the order `ImportBatch` reads them.
 macro_rules! batch_columns {
     () => {
         "id, account_id, file_name, file_sha256, profile, rows_read, added, duplicates, errors, first_date,
-         last_date, filled, conflicts, chain_links, chain_breaks, created_at"
+         last_date, filled, conflicts, chain_links, chain_breaks, confirmed, created_at"
     };
 }
 
 mod bank;
 mod batch;
+pub(crate) mod confirm;
+pub(crate) mod insert;
 use batch::{Outcome, record};
 pub mod files;
 pub mod statements;
@@ -54,6 +56,24 @@ pub struct Target {
 
 /// One of the household's accounts that can take imports.
 pub async fn target(db: &PgPool, household_id: Uuid, account_id: Uuid) -> ApiResult<Target> {
+    let (profile_id, target) = account_target(db, household_id, account_id).await?;
+    let profile_id = profile_id.ok_or_else(|| {
+        ApiError::invalid("account_without_profile", "the account has no profile".to_owned())
+    })?;
+    Ok(Target { profile_id, ..target })
+}
+
+/// An account for a file whose format is known some other way (a bank's mail says which), whatever the account's
+/// own profile: the target's profile is left empty for the caller to set.
+pub async fn target_any_profile(db: &PgPool, household_id: Uuid, account_id: Uuid) -> ApiResult<Target> {
+    Ok(account_target(db, household_id, account_id).await?.1)
+}
+
+async fn account_target(
+    db: &PgPool,
+    household_id: Uuid,
+    account_id: Uuid,
+) -> ApiResult<(Option<String>, Target)> {
     let account: Option<(Option<String>, String, String)> = sqlx::query_as(
         "select profile, namespace, currency from accounts where id = $1 and household_id = $2",
     )
@@ -62,21 +82,19 @@ pub async fn target(db: &PgPool, household_id: Uuid, account_id: Uuid) -> ApiRes
     .fetch_optional(db)
     .await?;
     let (profile_id, namespace, currency) = account.ok_or(ApiError::NotFound)?;
-    let profile_id = profile_id.ok_or_else(|| {
-        ApiError::invalid("account_without_profile", "the account has no profile".to_owned())
-    })?;
     if validate::minor_digits(&currency) != Some(2) {
         return Err(ApiError::invalid(
             "currency_not_supported",
             format!("imports into {currency} accounts are not supported yet"),
         ));
     }
-    Ok(Target {
+    let target = Target {
         account_id,
-        profile_id,
+        profile_id: String::new(),
         namespace,
         currency,
-    })
+    };
+    Ok((profile_id, target))
 }
 
 /// Reads the file with the target's profile and namespace.
@@ -230,10 +248,10 @@ pub struct Upload<'a> {
 
 /// Where an import's new transactions go: the caller's household, the account and the batch that records them.
 #[derive(Clone, Copy)]
-struct Destination<'a> {
-    session: Session,
-    target: &'a Target,
-    batch_id: Uuid,
+pub(crate) struct Destination<'a> {
+    pub(crate) session: Session,
+    pub(crate) target: &'a Target,
+    pub(crate) batch_id: Uuid,
 }
 
 /// Adds the transactions the account does not have yet, fills in the bank fields of those it has, checks the
@@ -255,10 +273,13 @@ pub async fn store(
     // Checked against the account as it was before this file.
     let chain = bank::check_chain(&mut tx, target.account_id, normalization, &known).await?;
     let fill = bank::fill_known(&mut tx, target.account_id, normalization).await?;
+    // A statement is read from one source: once one copy of it is in (a CSV, say), another copy (its PDF) adds
+    // nothing, though its lines carry other ids.
+    let seen = confirm::statement_seen(&mut tx, target.account_id, normalization).await?;
     let new: Vec<_> = normalization
         .transactions
         .iter()
-        .filter(|t| !known.contains(&t.external_id))
+        .filter(|t| !seen && !known.contains(&t.external_id))
         .collect();
     // New transactions are sorted by the rules as they are now; nothing already there is touched.
     let sorter = Sorter::load(&mut *tx, session.household_id).await?;
@@ -281,69 +302,20 @@ pub async fn store(
         target,
         batch_id: batch.id,
     };
+    let mut confirmed = 0;
     for transaction in new {
-        insert_new(&mut tx, to, &sorter, transaction).await?;
+        if confirm::book_pending(&mut tx, to, transaction).await? {
+            confirmed += 1;
+        } else {
+            insert::from_file(&mut tx, to, &sorter, transaction).await?;
+        }
+    }
+    let batch = batch::confirmed(&mut tx, batch, confirmed).await?;
+    if let Some(statement) = &normalization.statement {
+        confirm::learn_last4(&mut tx, target.account_id, &statement.last4).await?;
     }
     // Legs of transfers this file completes are paired now; the counterpart usually came with an earlier file.
     pairing::pair_imported(&mut tx, session.household_id, batch.id).await?;
     tx.commit().await?;
     Ok((batch, chain))
-}
-
-/// One new transaction of the file, sorted by the rules, with its leg on the account.
-async fn insert_new(
-    tx: &mut PgConnection,
-    to: Destination<'_>,
-    sorter: &Sorter,
-    transaction: &coinroost_normalizer::Transaction,
-) -> ApiResult<()> {
-    let household_id = to.session.household_id;
-    let date = parse_date(&transaction.date)?;
-    let amount = transaction.amount.minor_units();
-    let decision = sorter.decide(&transaction.description, amount, to.target.account_id)?;
-    let (rule_id, category_id, payee) = match decision {
-        Some(d) => (Some(d.rule_id), d.category_id, d.payee),
-        None => (None, None, None),
-    };
-    let payee_id = match payee {
-        Some(PayeeChoice::Id(id)) => Some(id),
-        Some(PayeeChoice::Name(name)) => Some(payee_named(&mut *tx, household_id, &name).await?),
-        None => None,
-    };
-    let (id,): (Uuid,) = sqlx::query_as(
-        "insert into transactions (household_id, date, description, category_id, category_set_by, payee_id,
-                                   payee_set_by, rule_id)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
-    )
-    .bind(household_id)
-    .bind(date)
-    .bind(&transaction.description)
-    .bind(category_id)
-    .bind(category_id.map(|_| "rule"))
-    .bind(payee_id)
-    .bind(payee_id.map(|_| "rule"))
-    .bind(rule_id)
-    .fetch_one(&mut *tx)
-    .await?;
-    sqlx::query(
-        "insert into legs (transaction_id, household_id, account_id, amount_minor, currency, posted_on,
-                           statement_text, external_id, import_batch_id, bank_balance_minor, bank_reference,
-                           bank_type_code)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-    )
-    .bind(id)
-    .bind(household_id)
-    .bind(to.target.account_id)
-    .bind(amount)
-    .bind(&to.target.currency)
-    .bind(date)
-    .bind(&transaction.description)
-    .bind(&transaction.external_id)
-    .bind(to.batch_id)
-    .bind(transaction.bank.balance.map(Amount::minor_units))
-    .bind(&transaction.bank.reference)
-    .bind(&transaction.bank.type_code)
-    .execute(&mut *tx)
-    .await?;
-    Ok(())
 }

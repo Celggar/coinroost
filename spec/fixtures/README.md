@@ -23,6 +23,7 @@ that stop short); every drawing must give the same table.
 | `coopeduc-word-gap` | Words separated by narrow `TJ` offsets instead of spaces: they join into one word, as in the reference |
 | `bac-card-pdf` | The card statement PDF the bank mails: dates with a month name and a one-digit day, the reference, credits with a trailing minus, an amount with no leading zero, thousands, equal purchases on one day, a summary whose two columns share lines, the detail running onto a second page; the statement's balances, card numbers and its own check (`difference_minor` 0) |
 | `bac-card-pdf-drop-line` | The same statement with the last purchase's amount unreadable: one error row, and the check says by how much the movements fall short (`difference_minor`) |
+| `bac-alert` | Not a profile case: the plain text of a BAC purchase alert with `{last4}`, `{merchant}`, `{amount}`, `{when}` and `{state}` to fill in, read by the server's alert tests |
 | `bac-card` | Card CSV with a header block and a summary block, a masked card number, purchases positive (sign inverted), rows without a date, quoted amounts, equal purchases on one day |
 | `bg-account` | XLSX with seven metadata rows above the header, one signed `Monto`, dates and numbers both as text and as cells, a blank row, the same export time on rows of different days (only the date is kept), newest row first, a balance that does not follow (a break) |
 | `bg-account-debit-credit` | The same account in the accounting layout: `Débito` already negative and `Crédito`, the bank's `Transacción` code |

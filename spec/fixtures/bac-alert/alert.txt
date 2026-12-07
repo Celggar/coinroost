@@ -1,0 +1,13 @@
+Estimado/a: JANE DOE EXAMPLE
+Se acaba de realizar una compra con tu tarjeta VISA terminada en {last4}
+Detalles del movimiento:
+Comercio
+Monto
+{merchant}
+USD {amount}
+Fecha y hora
+{when}
+Tipo de compra
+Estado
+Tarjeta Presente
+{state}

@@ -11,6 +11,11 @@ use axum::http::request::Parts;
 use sqlx::PgPool;
 use uuid::Uuid;
 
+pub mod alert;
+pub mod bank;
+pub mod cli;
+pub mod process;
+
 use crate::AppState;
 use crate::auth::{AnySession, bearer, token_hash};
 use crate::error::{ApiError, ApiResult, Reason};

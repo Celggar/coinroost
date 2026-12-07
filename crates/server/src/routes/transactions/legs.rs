@@ -2,11 +2,22 @@
 
 use std::collections::HashMap;
 
+use serde::Serialize;
 use sqlx::PgPool;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{Leg, NewLeg, Transaction};
 use crate::error::{ApiError, ApiResult};
+
+/// Whether a leg is only authorized or already booked.
+#[derive(Clone, Copy, Debug, Serialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum LegStatus {
+    Pending,
+    Booked,
+}
 
 /// Fills each transaction's legs, ordered by amount.
 pub(super) async fn attach_legs(db: &PgPool, household_id: Uuid, items: &mut [Transaction]) -> ApiResult<()> {
@@ -14,11 +25,15 @@ pub(super) async fn attach_legs(db: &PgPool, household_id: Uuid, items: &mut [Tr
     let legs: Vec<Leg> = sqlx::query_as(
         "select id, transaction_id, account_id, amount_minor, currency, posted_on, statement_text, external_id,
                 import_batch_id, bank_balance_minor, bank_reference, bank_type_code, original_amount_minor,
-                original_currency
+                original_currency, status, authorized_at,
+                status = 'pending' and exists (
+                    select 1 from card_statements s
+                    where s.account_id = legs.account_id and s.cut_on >= legs.posted_on + $3) as not_on_statement
          from legs where household_id = $1 and transaction_id = any($2) order by amount_minor, id",
     )
     .bind(household_id)
     .bind(&ids)
+    .bind(crate::import::confirm::WINDOW_DAYS)
     .fetch_all(db)
     .await?;
     let mut by_transaction: HashMap<Uuid, Vec<Leg>> = HashMap::new();

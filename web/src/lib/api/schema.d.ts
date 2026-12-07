@@ -1144,6 +1144,12 @@ export interface components {
              *     missing there. The file is imported all the same.
              */
             chain_breaks?: number | null;
+            /**
+             * Format: int32
+             * @description Lines that booked a movement a purchase alert had left pending, instead of adding one; empty on imports made
+             *     before alerts were read.
+             */
+            confirmed?: number | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -1222,7 +1228,24 @@ export interface components {
              */
             original_amount_minor?: number | null;
             original_currency?: string | null;
+            /** @description `pending` while only the bank's purchase alert vouches for it; `booked` once a statement or file does. */
+            status: components["schemas"]["LegStatus"];
+            /**
+             * Format: date-time
+             * @description When the bank authorized it, as its purchase alert said.
+             */
+            authorized_at?: string | null;
+            /**
+             * @description Pending, though a statement of the account imported since should have booked it: worth a look (the amount
+             *     changed, or the purchase was undone).
+             */
+            not_on_statement: boolean;
         };
+        /**
+         * @description Whether a leg is only authorized or already booked.
+         * @enum {string}
+         */
+        LegStatus: "pending" | "booked";
         LogIn: {
             email: string;
             password: string;

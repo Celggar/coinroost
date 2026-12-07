@@ -39,6 +39,9 @@ pub struct ImportBatch {
     /// Places where they do not, the file's start against the account's last balance included: a movement may be
     /// missing there. The file is imported all the same.
     chain_breaks: Option<i32>,
+    /// Lines that booked a movement a purchase alert had left pending, instead of adding one; empty on imports made
+    /// before alerts were read.
+    confirmed: Option<i32>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
@@ -121,6 +124,30 @@ pub(super) async fn record(
     .bind(chain(ChainReport::links)?)
     .bind(chain(ChainReport::break_count)?)
     .bind(session.user_id)
+    .fetch_one(&mut *tx)
+    .await?)
+}
+
+impl ImportBatch {
+    /// Lines added, lines that confirmed a pending movement, and lines the account already had.
+    pub fn counts(&self) -> (i32, i32, i32) {
+        (self.added, self.confirmed.unwrap_or(0), self.duplicates)
+    }
+}
+
+/// Records how many of the batch's new lines confirmed a pending movement: they are not counted as added.
+pub(super) async fn confirmed(
+    tx: &mut PgConnection,
+    batch: ImportBatch,
+    confirmed: usize,
+) -> ApiResult<ImportBatch> {
+    let confirmed = i32::try_from(confirmed).map_err(|e| ApiError::Internal(e.to_string()))?;
+    Ok(sqlx::query_as(concat!(
+        "update import_batches set added = added - $2, confirmed = $2 where id = $1 returning ",
+        batch_columns!()
+    ))
+    .bind(batch.id)
+    .bind(confirmed)
     .fetch_one(&mut *tx)
     .await?)
 }

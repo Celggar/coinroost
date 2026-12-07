@@ -3943,6 +3943,14 @@
             "format": "int32",
             "description": "Places where they do not, the file's start against the account's last balance included: a movement may be\nmissing there. The file is imported all the same."
           },
+          "confirmed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lines that booked a movement a purchase alert had left pending, instead of adding one; empty on imports made\nbefore alerts were read."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -4113,7 +4121,9 @@
           "amount_minor",
           "currency",
           "posted_on",
-          "statement_text"
+          "statement_text",
+          "status",
+          "not_on_statement"
         ],
         "properties": {
           "id": {
@@ -4187,8 +4197,32 @@
               "string",
               "null"
             ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/LegStatus",
+            "description": "`pending` while only the bank's purchase alert vouches for it; `booked` once a statement or file does."
+          },
+          "authorized_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the bank authorized it, as its purchase alert said."
+          },
+          "not_on_statement": {
+            "type": "boolean",
+            "description": "Pending, though a statement of the account imported since should have booked it: worth a look (the amount\nchanged, or the purchase was undone)."
           }
         }
+      },
+      "LegStatus": {
+        "type": "string",
+        "description": "Whether a leg is only authorized or already booked.",
+        "enum": [
+          "pending",
+          "booked"
+        ]
       },
       "LogIn": {
         "type": "object",
