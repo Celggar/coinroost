@@ -19,6 +19,10 @@ use crate::error::{ApiError, ApiResult, Problem, Reason};
 use crate::import::statements::{self, CardStatement};
 use crate::validate;
 
+mod pending;
+
+pub use pending::PendingSummary;
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_accounts, create_account))
@@ -149,6 +153,10 @@ pub struct Account {
     /// has none.
     #[sqlx(skip)]
     statement: Option<CardStatement>,
+    /// The movements its bank's purchase alerts made that no statement line has booked yet, given by the account list;
+    /// empty when there are none.
+    #[sqlx(skip)]
+    pending: Option<PendingSummary>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -180,11 +188,14 @@ async fn list_accounts(State(state): State<AppState>, session: Session) -> ApiRe
     .fetch_all(&state.db)
     .await?;
     let mut latest = statements::latest(&state.db, session.household_id).await?;
+    let mut pending = pending::of_household(&state.db, session.household_id).await?;
     let items = items
         .into_iter()
         .map(|mut account: Account| {
             let found = latest.iter().position(|s| s.account_id == account.id);
             account.statement = found.map(|i| latest.swap_remove(i));
+            let waiting = pending.iter().position(|p| p.account_id() == account.id);
+            account.pending = waiting.map(|i| pending.swap_remove(i));
             account
         })
         .collect();

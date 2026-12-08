@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::{Leg, NewLeg, Transaction};
 use crate::error::{ApiError, ApiResult};
+use crate::import::confirm::not_on_statement;
 
 /// Whether a leg is only authorized or already booked.
 #[derive(Clone, Copy, Debug, Serialize, ToSchema, sqlx::Type)]
@@ -23,13 +24,14 @@ pub enum LegStatus {
 pub(super) async fn attach_legs(db: &PgPool, household_id: Uuid, items: &mut [Transaction]) -> ApiResult<()> {
     let ids: Vec<Uuid> = items.iter().map(|t| t.id).collect();
     let legs: Vec<Leg> = sqlx::query_as(
-        "select id, transaction_id, account_id, amount_minor, currency, posted_on, statement_text, external_id,
-                import_batch_id, bank_balance_minor, bank_reference, bank_type_code, original_amount_minor,
-                original_currency, status, authorized_at,
-                status = 'pending' and exists (
-                    select 1 from card_statements s
-                    where s.account_id = legs.account_id and s.cut_on >= legs.posted_on + $3) as not_on_statement
-         from legs where household_id = $1 and transaction_id = any($2) order by amount_minor, id",
+        concat!(
+            "select id, transaction_id, account_id, amount_minor, currency, posted_on, statement_text, external_id,
+                    import_batch_id, bank_balance_minor, bank_reference, bank_type_code, original_amount_minor,
+                    original_currency, status, authorized_at, ",
+            not_on_statement!("$3"),
+            " as not_on_statement
+             from legs where household_id = $1 and transaction_id = any($2) order by amount_minor, id"
+        ),
     )
     .bind(household_id)
     .bind(&ids)

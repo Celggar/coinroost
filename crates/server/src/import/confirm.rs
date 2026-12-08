@@ -20,6 +20,22 @@ use crate::error::ApiResult;
 /// How many days after its alert the line that books it may be dated.
 pub const WINDOW_DAYS: i32 = 5;
 
+/// SQL that is true for a pending leg its account's statements should have booked by now: one of them is cut at least
+/// [`WINDOW_DAYS`] after the leg's date, so the line that books it would be on it. It reads the table `legs` by that
+/// name, and `$days` names the placeholder bound to [`WINDOW_DAYS`]. A leg's flag and its account's count of flagged
+/// legs both come from it, so they cannot disagree.
+macro_rules! not_on_statement {
+    ($days:literal) => {
+        concat!(
+            "(legs.status = 'pending' and exists (select 1 from card_statements s
+              where s.account_id = legs.account_id and s.cut_on >= legs.posted_on + ",
+            $days,
+            "))"
+        )
+    };
+}
+pub(crate) use not_on_statement;
+
 /// Books the account's pending movement this line confirms, if there is one.
 pub(super) async fn book_pending(
     tx: &mut PgConnection,

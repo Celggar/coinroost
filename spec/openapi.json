@@ -2925,6 +2925,17 @@
                 "type": "null"
               }
             ]
+          },
+          "pending": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PendingSummary",
+                "description": "The movements its bank's purchase alerts made that no statement line has booked yet, given by the account list;\nempty when there are none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4739,6 +4750,32 @@
             "items": {
               "$ref": "#/components/schemas/EmployerPayroll"
             }
+          }
+        }
+      },
+      "PendingSummary": {
+        "type": "object",
+        "description": "An account's pending movements; absent when it has none.",
+        "required": [
+          "count",
+          "total_minor",
+          "flagged"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many movements wait for the statement line that books them."
+          },
+          "total_minor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Their sum, in minor units of the account's currency: negative is money leaving the account."
+          },
+          "flagged": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of them a statement already cut should have booked and did not (see a leg's `not_on_statement`)."
           }
         }
       },

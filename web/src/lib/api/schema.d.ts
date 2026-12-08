@@ -757,6 +757,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             statement?: components["schemas"]["CardStatement"] | null;
+            pending?: components["schemas"]["PendingSummary"] | null;
         };
         AccountCoverage: {
             /** Format: uuid */
@@ -1430,6 +1431,24 @@ export interface components {
             /** Format: date */
             as_of: string;
             employers: components["schemas"]["EmployerPayroll"][];
+        };
+        /** @description An account's pending movements; absent when it has none. */
+        PendingSummary: {
+            /**
+             * Format: int64
+             * @description How many movements wait for the statement line that books them.
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description Their sum, in minor units of the account's currency: negative is money leaving the account.
+             */
+            total_minor: number;
+            /**
+             * Format: int64
+             * @description How many of them a statement already cut should have booked and did not (see a leg's `not_on_statement`).
+             */
+            flagged: number;
         };
         PreviewRow: {
             /** Format: date */

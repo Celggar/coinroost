@@ -463,3 +463,61 @@ async fn a_card_whose_history_came_from_its_csv_takes_its_statement_pdf(db: PgPo
     );
     assert_eq!(report["batch"]["profile"], "bac-card-pdf");
 }
+
+#[sqlx::test]
+async fn an_account_counts_what_waits_for_its_statement(db: PgPool) {
+    let api = Api::new(db.clone());
+    let user = api.household("Pending").await;
+    let account = card(&api, &user, &["2222"]).await;
+    let quiet = {
+        let body = json!({ "name": "Quiet", "kind": "credit_card", "currency": "USD", "namespace": "quiet" });
+        let (status, made) = api
+            .call("POST", "/api/v1/accounts", Some(&user.token), Some(body))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{made}");
+        made["id"].as_str().unwrap().to_owned()
+    };
+    let household = household(&db, &user).await;
+    // None of these is on the statement (cut 3 Dec): it should hold the first two, five or more days before its cut;
+    // the third is a day too close to the cut and the fourth comes after it.
+    for (merchant, amount, when) in [
+        ("TIENDA QUE NO COBRO", "12.34", "2026/11/20-10:00:00"),
+        ("BORDE DE LA VENTANA", "6.66", "2026/11/28-10:00:00"),
+        ("CASI EN EL CORTE", "7.77", "2026/11/29-10:00:00"),
+        ("COMPRA POSTERIOR", "30.01", "2026/12/05-10:00:00"),
+    ] {
+        read(
+            &db,
+            household,
+            &alert("2222", merchant, amount, when, "Aprobada"),
+            alert_verdict(),
+        )
+        .await;
+    }
+    upload(&api, &user, &account, STATEMENT).await;
+
+    let (status, list) = api.call("GET", "/api/v1/accounts", Some(&user.token), None).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    let pending = |id: &str| {
+        list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == id)
+            .unwrap()["pending"]
+            .clone()
+    };
+    // The statement's twelve booked lines count for nothing; the other account has none of these.
+    assert_eq!(
+        pending(&account),
+        json!({ "count": 4, "total_minor": -5678, "flagged": 2 })
+    );
+    assert_eq!(pending(&quiet), Value::Null);
+    // The legs say the same as the account.
+    let flagged = legs(&api, &user)
+        .await
+        .iter()
+        .filter(|l| l["not_on_statement"] == true)
+        .count();
+    assert_eq!(flagged, 2);
+}
