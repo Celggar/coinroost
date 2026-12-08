@@ -24,12 +24,27 @@
 	// Today where the person is: in Panama after 7 p.m. the UTC date is already tomorrow.
 	const past = $derived(due !== null && due < today());
 	// Alerts are purchases: money that left, shown as the amount spent.
+	// The statement's names, whichever is widest in the language.
+	const ROOM = [
+		'accounts.due',
+		'accounts.was_due',
+		'accounts.minimum',
+		'accounts.in_full',
+		'accounts.cut'
+	] as const;
 	const purchases = (count: number) =>
 		plural(count, 'accounts.purchases_one', 'accounts.purchases_other');
 </script>
 
 <dl class="payment" class:past data-payment={statement ? (past ? 'past' : 'next') : undefined}>
-	{#if statement}{@render paid(statement)}{/if}
+	{#if statement}{@render paid(statement)}{:else}
+		<!-- With no statement, its names' room all the same, unseen: the values then stand where other cards' do (8 to
+		     12 px to the left, evaluation round 1). -->
+		<dt class="room" aria-hidden="true">
+			{#each ROOM as key (key)}<span>{t(key)}</span>{/each}
+		</dt>
+		<dd class="room" aria-hidden="true"></dd>
+	{/if}
 	{#if pending}
 		<!-- Names no wider than the statement's own and values as narrow as its amounts: a longer name moved this block's
 		     values 7 px off the other cards', and a wider value moved the whole table's columns (evaluation round 1). -->
@@ -84,6 +99,16 @@
 	}
 	.due {
 		font-weight: 600;
+	}
+	/* Its width counts, its height does not; the row gap after it is taken back. */
+	.room {
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		margin-bottom: -2px;
+	}
+	.room span {
+		display: block;
 	}
 	/* The count under its amount, quieter, as a value's second line. */
 	.count {

@@ -105,18 +105,32 @@ test.beforeAll(async ({ browser }) => {
 		}
 	);
 	expect(fromCsv.ok()).toBe(true);
+	// A card with no statement yet and one alerted purchase.
+	const fresh = await post('/api/v1/accounts', {
+		name: 'Nueva',
+		kind: 'credit_card',
+		currency: 'USD',
+		namespace: 'nueva'
+	});
 	await post('/api/v1/categories', { name: 'Compras', kind: 'expense' });
 	// One the statement cut on 3 Dec should hold and does not, one after the cut.
 	const made = [];
 	for (const [description, amount_minor, date] of [
 		[LEFT_OUT, -1234, '2026-11-20'],
-		[WAITING, -800, '2026-12-05']
+		[WAITING, -800, '2026-12-05'],
+		['PRIMERA COMPRA', -1370, '2026-12-07']
 	] as const)
 		made.push(
 			await post('/api/v1/transactions', {
 				date,
 				description,
-				legs: [{ account_id: card, amount_minor, statement_text: description }]
+				legs: [
+					{
+						account_id: date === '2026-12-07' ? fresh : card,
+						amount_minor,
+						statement_text: description
+					}
+				]
 			})
 		);
 	sql(
@@ -174,7 +188,7 @@ test('the card says how many purchases wait and how many its statement left out'
 		await expect(payment(page).locator('dd .chip')).toHaveClass(/\bwarn\b/);
 		// Its values stand where another card's do: a longer name moved them 7 px (evaluation round 1).
 		const values = await Promise.all(
-			['Tarjeta', 'Visa'].map((name) =>
+			['Tarjeta', 'Visa', 'Nueva'].map((name) =>
 				page
 					.getByRole('row')
 					.filter({ has: page.getByRole('cell', { name, exact: true }) })
@@ -184,6 +198,8 @@ test('the card says how many purchases wait and how many its statement left out'
 			)
 		);
 		expect(Math.abs(values[0]!.x - values[1]!.x), `${width}`).toBeLessThan(1);
+		// A card with no statement yet too.
+		expect(Math.abs(values[2]!.x - values[1]!.x), `${width} no statement`).toBeLessThan(1);
 		// The other account shows nothing new.
 		const wallet = page
 			.getByRole('row')
@@ -212,7 +228,8 @@ test('a pending row shows when the bank authorized it, a left-out one says so', 
 		.getByRole('list', { name: say('uncategorized.list') })
 		.getByRole('listitem')
 		.filter({ hasNotText: WAITING })
-		.filter({ hasNotText: LEFT_OUT });
+		.filter({ hasNotText: LEFT_OUT })
+		.filter({ hasNotText: 'PRIMERA COMPRA' });
 	expect(await booked.count()).toBeGreaterThan(0);
 	await expect(booked.locator('.state')).toHaveCount(0);
 	// The amount stands level with its description, on a pending row as on a booked one: spanning the mark's line too,
