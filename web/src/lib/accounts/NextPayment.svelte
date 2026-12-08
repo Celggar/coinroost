@@ -7,7 +7,7 @@
 	// and, in warn tone, how many a statement already cut left out. An account with alerts and no statement shows those
 	// alone.
 	import type { Schemas } from '#lib/api/client.ts';
-	import { LIST, money, today, wholeDay } from '#lib/format.ts';
+	import { money, today, wholeDay } from '#lib/format.ts';
 	import { plural, t } from '#lib/i18n.svelte.ts';
 
 	let {
@@ -31,20 +31,16 @@
 <dl class="payment" class:past data-payment={statement ? (past ? 'past' : 'next') : undefined}>
 	{#if statement}{@render paid(statement)}{/if}
 	{#if pending}
+		<!-- Names no wider than the statement's own and values as narrow as its amounts: a longer name moved this block's
+		     values 7 px off the other cards', and a wider value moved the whole table's columns (evaluation round 1). -->
 		<dt class="waiting">{t('accounts.pending')}</dt>
-		<!-- The amount and the count may part on a narrow screen, never inside either. -->
 		<dd class="waiting">
-			<span class="whole">{money(-pending.total_minor, currency)}</span>
-			<span class="whole count">{purchases(pending.count)}</span>
+			{money(-pending.total_minor, currency)}
+			<span class="count">{purchases(pending.count)}</span>
 		</dd>
 		{#if pending.flagged > 0}
-			<!-- Under the line it qualifies, as wide as the block: a name as long as this one widened the names' column and
-			     ran the values 92 px off a phone's screen. -->
-			<dd class="waiting left-out">
-				<span class="chip warn"
-					>{plural(pending.flagged, 'accounts.flagged', 'accounts.flagged_other')}</span
-				>
-			</dd>
+			<dt class="waiting left-out">{t('accounts.flagged')}</dt>
+			<dd class="waiting"><span class="chip warn">{purchases(pending.flagged)}</span></dd>
 		{/if}
 	{/if}
 </dl>
@@ -89,24 +85,15 @@
 	.due {
 		font-weight: 600;
 	}
-	/* A gap between the amount and the count on one line, none at a line's start when they part. */
-	dd.waiting {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		column-gap: var(--space-sm);
-		white-space: normal;
-	}
-	.whole {
-		white-space: nowrap;
-	}
+	/* The count under its amount, quieter, as a value's second line. */
 	.count {
+		display: block;
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}
 	/* A problem in words and tone: the bank's alert said it was charged, and the statement that should hold it does not. */
 	.left-out {
-		grid-column: 1 / -1;
+		color: var(--warn);
 	}
 	/* Gone by: it says so in words, and the whole block steps back so the eye does not take it for what is next. What
 	   waits for the next statement does not. */

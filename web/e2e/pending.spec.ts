@@ -16,6 +16,10 @@ import { totp } from './totp.ts';
 const statement = readFileSync(
 	fileURLToPath(new URL('../../spec/fixtures/bac-card-pdf/input.pdf', import.meta.url))
 );
+// Another card's CSV statement, with no pending movements: its values stand where the PDF card's do.
+const csv = readFileSync(
+	fileURLToPath(new URL('../../spec/fixtures/bac-card/input.csv', import.meta.url))
+);
 const ZONE = 'America/Panama';
 const LEFT_OUT = 'TIENDA QUE NO COBRO';
 const WAITING = 'COMPRA RECIENTE';
@@ -86,6 +90,21 @@ test.beforeAll(async ({ browser }) => {
 		}
 	);
 	expect(imported.ok()).toBe(true);
+	const visa = await post('/api/v1/accounts', {
+		name: 'Visa',
+		kind: 'credit_card',
+		currency: 'USD',
+		namespace: 'visa',
+		profile: 'bac-card'
+	});
+	const fromCsv = await page.request.post(
+		`/api/v1/accounts/${visa}/imports?file_name=statement.csv`,
+		{
+			data: csv,
+			headers: { 'content-type': 'application/octet-stream' }
+		}
+	);
+	expect(fromCsv.ok()).toBe(true);
 	await post('/api/v1/categories', { name: 'Compras', kind: 'expense' });
 	// One the statement cut on 3 Dec should hold and does not, one after the cut.
 	const made = [];
@@ -148,9 +167,23 @@ test('the card says how many purchases wait and how many its statement left out'
 		// Its statement's own lines come first, as before.
 		expect(all[0][0]).toMatch(new RegExp(`^(${say('accounts.due')}|${say('accounts.was_due')})$`));
 		// Under them, in warn tone and its words, the one its statement left out.
-		const leftOut = payment(page).locator('dd .chip');
-		await expect(leftOut).toHaveText(say('accounts.flagged', { count: 1 }));
-		await expect(leftOut).toHaveClass(/\bwarn\b/);
+		expect(all.at(-1)).toEqual([
+			say('accounts.flagged'),
+			say('accounts.purchases_one', { count: 1 })
+		]);
+		await expect(payment(page).locator('dd .chip')).toHaveClass(/\bwarn\b/);
+		// Its values stand where another card's do: a longer name moved them 7 px (evaluation round 1).
+		const values = await Promise.all(
+			['Tarjeta', 'Visa'].map((name) =>
+				page
+					.getByRole('row')
+					.filter({ has: page.getByRole('cell', { name, exact: true }) })
+					.locator('dl dd')
+					.first()
+					.boundingBox()
+			)
+		);
+		expect(Math.abs(values[0]!.x - values[1]!.x), `${width}`).toBeLessThan(1);
 		// The other account shows nothing new.
 		const wallet = page
 			.getByRole('row')
