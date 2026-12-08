@@ -187,19 +187,25 @@
 	}
 	/* On a line of its own under where it is from; the chip and its time stay together. */
 	.state {
-		grid-column: 2;
-		grid-row: 3;
 		white-space: nowrap;
 		font-size: var(--text-sm);
 		color: var(--muted);
 	}
-	.row:not(:has(.account)) .state {
-		grid-row: 2;
-	}
-	.row:has(.state) .date,
-	.row:has(.state) .amount,
-	.row:has(.state) .control {
-		grid-row: span 3;
+	/* Here a third line of the row's own columns. On a phone it is the last line of the date's: spanning three rows there
+	   too, the amount stood 70 px under its description. */
+	@media (min-width: 900px) {
+		.state {
+			grid-column: 2;
+			grid-row: 3;
+		}
+		.row:not(:has(.account)) .state {
+			grid-row: 2;
+		}
+		.row:has(.state) .date,
+		.row:has(.state) .amount,
+		.row:has(.state) .control {
+			grid-row: span 3;
+		}
 	}
 	.date,
 	.amount,

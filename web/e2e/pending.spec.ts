@@ -182,6 +182,14 @@ test('a pending row shows when the bank authorized it, a left-out one says so', 
 		.filter({ hasNotText: LEFT_OUT });
 	expect(await booked.count()).toBeGreaterThan(0);
 	await expect(booked.locator('.state')).toHaveCount(0);
+	// The amount stands level with its description, on a pending row as on a booked one: spanning the mark's line too,
+	// it stood 70 px lower on a phone.
+	for (const one of [waiting, booked.first()]) {
+		const [words, amount] = await Promise.all(
+			['.description', '.amount'].map((part) => one.locator(part).boundingBox())
+		);
+		expect(Math.abs(amount!.y - words!.y)).toBeLessThan(4);
+	}
 	expect(await overflow(page)).toBe(0);
 	await page.close();
 });
