@@ -403,3 +403,26 @@ async fn a_mailed_statement_is_imported_into_the_account_that_knows_its_numbers(
     let damaged = read(&db, household, &statement_mail(DAMAGED), statement).await;
     assert_eq!(damaged.code, "unreadable", "{}", damaged.detail);
 }
+
+#[sqlx::test]
+async fn the_assistant_is_told_a_movement_is_still_pending(db: PgPool) {
+    let api = Api::new(db.clone());
+    let user = api.household("Assistant").await;
+    card(&api, &user, &["2222"]).await;
+    let raw = alert(
+        "2222",
+        "CAFE DE PRUEBA",
+        "4.50",
+        "2026/11/03-07:15:00",
+        "Aprobada",
+    );
+    read(&db, household(&db, &user).await, &raw, alert_verdict()).await;
+    let listed = common::assistant::Mcp::new(&db)
+        .ok(&user.token, "list_transactions", json!({}))
+        .await;
+    let leg = &listed["transactions"][0]["legs"][0];
+    assert_eq!(
+        (leg["status"].as_str(), leg["authorized_at"].as_str()),
+        (Some("pending"), Some("2026-11-03T13:15:00Z"))
+    );
+}

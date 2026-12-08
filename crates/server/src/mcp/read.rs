@@ -121,6 +121,14 @@ async fn rows(client: &Client<'_>, list: &Value) -> Result<Value, Failure> {
                             leg[key] = l[key].clone();
                         }
                     }
+                    // Only the bank's purchase alert vouches for it so far; a statement will book it.
+                    if l["status"] == "pending" {
+                        leg["status"] = json!("pending");
+                        leg["authorized_at"] = l["authorized_at"].clone();
+                        if l["not_on_statement"] == true {
+                            leg["not_on_statement"] = json!(true);
+                        }
+                    }
                     leg
                 })
                 .collect();
