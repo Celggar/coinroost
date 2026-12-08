@@ -8,73 +8,18 @@
 	import { plural, t } from '#lib/i18n.svelte.ts';
 	import { DURATION, followContent, pop, vanish } from '#lib/motion.ts';
 	import Icon from '#lib/nav/Icon.svelte';
-	import type { IconName } from '#lib/nav/destinations.ts';
 	import { focusOn, passFocus } from '#lib/ui/focus.ts';
 	import { showWhole } from '#lib/ui/landing.ts';
 	import Tick from '#lib/ui/Tick.svelte';
 	import type { Schemas } from '#lib/api/client.ts';
+	import { flaggedRow, payrollRow, type Row } from './review-rows.ts';
 
 	// The page's payroll answer, when it has one: a household with employers gets a row for what they owe.
 	let { payroll = null }: { payroll?: Schemas['Payroll'] | null } = $props();
 
-	type Row = {
-		key: string;
-		open: boolean;
-		count: number;
-		icon: IconName;
-		tone: 'bad' | 'warn' | 'ok';
-		title: string;
-		detail: string;
-		href?: string;
-		action?: string;
-		primary?: boolean;
-	};
-
 	const transfers = $derived(pending.pairs + pending.unmatched);
-	const owing = $derived(payroll?.employers.filter((e) => e.owed.length > 0) ?? []);
-	// Owed money per currency, never summed across them.
-	const owedTotals = $derived(
-		[...new Set(owing.map((e) => e.currency))].map((currency) =>
-			money(
-				owing
-					.filter((e) => e.currency === currency)
-					.reduce((sum, e) => sum + e.owed_total_minor, 0),
-				currency
-			)
-		)
-	);
-	const payrollRow = $derived<Row | null>(
-		!payroll?.employers.length
-			? null
-			: owing.length
-				? {
-						key: 'payroll',
-						open: true,
-						count: owing.reduce((sum, e) => sum + e.owed.length, 0),
-						icon: 'cash',
-						tone: 'bad',
-						title: t('review.owed', { amount: list(owedTotals) }),
-						detail: owing
-							.map((e) =>
-								t('review.owed_by', {
-									name: e.name,
-									owed: plural(e.owed.length, 'payroll.owed_one', 'payroll.owed_other')
-								})
-							)
-							.join(LIST),
-						href: '#payroll-title',
-						action: t('review.see')
-					}
-				: {
-						key: 'payroll',
-						open: false,
-						count: 0,
-						icon: 'check',
-						tone: 'ok',
-						title: t('payroll.title'),
-						detail: t('review.nobody_owes')
-					}
-	);
+	const payrollLine = $derived(payrollRow(payroll));
+	const flaggedLine = $derived(flaggedRow(pending.flagged));
 
 	// The payments card lies further down: the page glides there and the focus goes along. Left to the browser, the
 	// link jumped there in one frame (pass 31). It shows the card, not the title alone, which stopped at the screen's
@@ -184,7 +129,8 @@
 					title: t('review.transfers'),
 					detail: t('review.all_paired')
 				},
-		...(payrollRow ? [payrollRow] : [])
+		...(flaggedLine ? [flaggedLine] : []),
+		...(payrollLine ? [payrollLine] : [])
 	]);
 </script>
 

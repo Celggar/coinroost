@@ -26,6 +26,8 @@ export const pending = $state({
 	started: false,
 	pairs: 0,
 	unmatched: 0,
+	/** The accounts with purchases their bank alerted that a statement already cut left out, and how many. */
+	flagged: [] as { name: string; count: number }[],
 	/** The first answers failed: the summary shows without the card rather than wait for ever. */
 	failed: false
 });
@@ -38,14 +40,15 @@ const away = $state({ moved: 0 });
 /** Asks again; true when all answered and what they say moved since the last time. */
 export async function refreshCounts(): Promise<boolean> {
 	const mine = ++asked;
-	const [open, pairing, coverage] = await Promise.all([
+	const [open, pairing, coverage, accounts] = await Promise.all([
 		api.GET('/api/v1/transactions', { params: { query: { uncategorized: true, limit: 1000 } } }),
 		api.POST('/api/v1/transfers/preview'),
-		api.GET('/api/v1/coverage', { params: { query: { today: today() } } })
+		api.GET('/api/v1/coverage', { params: { query: { today: today() } } }),
+		api.GET('/api/v1/accounts')
 	]);
 	if (mine !== asked) return false;
 	// The same answers write nothing: a tab coming back to no news moves nothing, not even a row's text.
-	const now = JSON.stringify([open.data, pairing.data, coverage.data]);
+	const now = JSON.stringify([open.data, pairing.data, coverage.data, accounts.data]);
 	if (now === said) return false;
 	said = now;
 	// Each count on its own: a failed transfer check left Revisar without a badge while 16 transactions waited
@@ -71,6 +74,11 @@ export async function refreshCounts(): Promise<boolean> {
 		pending.late = late.map((i) => ({ name: i.name, latest: i.latest ?? null }));
 		pending.unread = coverage.data.items.filter((i) => !i.latest).map((i) => i.name);
 		pending.started = pending.unread.length < coverage.data.items.length;
+	}
+	if (accounts.data) {
+		pending.flagged = accounts.data.items
+			.filter((a) => (a.pending?.flagged ?? 0) > 0)
+			.map((a) => ({ name: a.name, count: a.pending?.flagged ?? 0 }));
 	}
 	// Once all three answered, the card shows; a later failed refresh keeps the last numbers.
 	if (open.data && pairing.data && coverage.data) {

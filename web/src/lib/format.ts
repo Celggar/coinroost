@@ -45,6 +45,13 @@ export function day(iso: string): string {
 	}).format(utc(iso));
 }
 
+/** A moment's time of day where the person is: "3:41 p. m.", "3:41 PM". */
+export function clock(iso: string): string {
+	return new Intl.DateTimeFormat(tag(), { hour: 'numeric', minute: '2-digit' }).format(
+		new Date(iso)
+	);
+}
+
 /** A YYYY-MM month: "mayo de 2026", "May 2026". */
 export function month(yearMonth: string): string {
 	return new Intl.DateTimeFormat(tag(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(

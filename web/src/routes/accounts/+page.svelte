@@ -115,7 +115,11 @@
 								<tr data-account={account.id} in:rise animate:glide onintrostart={follow}>
 									<td data-label={t('accounts.name')}>{account.name}</td>
 									<td data-label={t('accounts.next_payment')}
-										>{#if account.statement}<NextPayment statement={account.statement} />{/if}</td
+										>{#if account.statement || account.pending}<NextPayment
+												statement={account.statement}
+												pending={account.pending}
+												currency={account.currency}
+											/>{/if}</td
 									>
 									<td data-label={t('accounts.kind')} class="kind">{kindName(account.kind)}</td>
 									<td data-label={t('accounts.currency')}>{account.currency}</td>

@@ -2,7 +2,7 @@
 	// One transaction waiting for a category, or the last one sorted. A sorted row stays where it was, tinted, until the
 	// next choice (no timer: WCAG 2.2.1), says what it took and offers Deshacer.
 	import type { Schemas } from '#lib/api/client.ts';
-	import { day } from '#lib/format.ts';
+	import { clock, day } from '#lib/format.ts';
 	import { t } from '#lib/i18n.svelte.ts';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade } from 'svelte/transition';
@@ -40,6 +40,9 @@
 	const account = $derived(
 		accounts.length > 1 ? accounts.find(({ id }) => id === leg?.account_id)?.name : undefined
 	);
+	// Made by the bank's purchase alert and not yet booked by a statement line: it says so, with the moment the bank
+	// authorized it, beside where it is from; a statement already cut that should hold it and does not makes it a problem.
+	const waiting = $derived(leg?.status === 'pending' ? leg : null);
 
 	// What it took may give its words a second line: where nothing may slide, what follows them fades in at its new place. It
 	// stood 24 px lower from one frame to the next at 390 (pass 58).
@@ -101,6 +104,13 @@
 	<span class="where">
 		<span class="date" data-whole>{day(transaction.date)}</span>
 		{#if account}<span class="account" data-whole>{account}</span>{/if}
+		{#if waiting}<span class="state" data-whole
+				>{#if waiting.not_on_statement}<span class="chip warn">{t('uncategorized.flagged')}</span
+					>{:else}<span class="chip none">{t('uncategorized.pending')}</span
+					>{#if waiting.authorized_at}{' '}<time datetime={waiting.authorized_at}
+							>{clock(waiting.authorized_at)}</time
+						>{/if}{/if}</span
+			>{/if}
 	</span>
 	<span class="description" data-whole bind:this={words}>
 		<span class="name">{transaction.description}</span>
@@ -175,6 +185,22 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* On a line of its own under where it is from; the chip and its time stay together. */
+	.state {
+		grid-column: 2;
+		grid-row: 3;
+		white-space: nowrap;
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+	.row:not(:has(.account)) .state {
+		grid-row: 2;
+	}
+	.row:has(.state) .date,
+	.row:has(.state) .amount,
+	.row:has(.state) .control {
+		grid-row: span 3;
+	}
 	.date,
 	.amount,
 	.control {
@@ -187,7 +213,7 @@
 	}
 	/* With no account under it, it stands with the rest of the row: alone on the first line, 10 px above them (pass 66). */
 	@media (min-width: 900px) {
-		.row:not(:has(.account)) .description {
+		.row:not(:has(.account, .state)) .description {
 			grid-row: span 2;
 		}
 	}
@@ -230,6 +256,9 @@
 		}
 		.account::before {
 			content: '· ';
+		}
+		.state {
+			flex-basis: 100%;
 		}
 		.control {
 			grid-column: 1 / -1;
