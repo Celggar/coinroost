@@ -37,18 +37,21 @@
 </script>
 
 <dl class="payment" class:past data-payment={statement ? (past ? 'past' : 'next') : undefined}>
-	{#if statement}{@render paid(statement)}{:else}
-		<!-- With no statement, its names' room all the same, unseen: the values then stand where other cards' do (8 to
-		     12 px to the left, evaluation round 1). -->
-		<dt class="room" aria-hidden="true">
-			{#each ROOM as key (key)}<span>{t(key)}</span>{/each}
-		</dt>
-		<dd class="room" aria-hidden="true"></dd>
-	{/if}
+	{#if statement}{@render paid(statement)}{/if}
 	{#if pending}
 		<!-- Names no wider than the statement's own and values as narrow as its amounts: a longer name moved this block's
 		     values 7 px off the other cards', and a wider value moved the whole table's columns (evaluation round 1). -->
-		<dt class="waiting">{t('accounts.pending')}</dt>
+		<dt class="waiting">
+			{t('accounts.pending')}
+			{#if !statement}
+				<!-- With no statement, its names' room all the same, unseen, inside this name: the values then stand where
+				     other cards' do (8 to 12 px to the left, evaluation round 1). A row of its own held them 17 px lower
+				     on a phone (round 2). -->
+				<span class="room" aria-hidden="true">
+					{#each ROOM as key (key)}<span>{t(key)}</span>{/each}
+				</span>
+			{/if}
+		</dt>
 		<dd class="waiting">
 			{money(-pending.total_minor, currency)}
 			<span class="count">{purchases(pending.count)}</span>
@@ -100,12 +103,12 @@
 	.due {
 		font-weight: 600;
 	}
-	/* Its width counts, its height does not; the row gap after it is taken back. */
+	/* Its width counts, its height does not. */
 	.room {
+		display: block;
 		height: 0;
 		overflow: hidden;
 		visibility: hidden;
-		margin-bottom: -2px;
 	}
 	.room span {
 		display: block;

@@ -200,6 +200,23 @@ test('the card says how many purchases wait and how many its statement left out'
 		expect(Math.abs(values[0]!.x - values[1]!.x), `${width}`).toBeLessThan(1);
 		// A card with no statement yet too.
 		expect(Math.abs(values[2]!.x - values[1]!.x), `${width} no statement`).toBeLessThan(1);
+		// And its first value starts as high in its cell as another card's: the unseen room for the statement's names,
+		// a row of its own, held it 17 px lower on a phone and 2 px on a wide screen (evaluation round 2).
+		const tops = await Promise.all(
+			['Visa', 'Nueva'].map((name) =>
+				page
+					.getByRole('row')
+					.filter({ has: page.getByRole('cell', { name, exact: true }) })
+					.locator('dl')
+					.evaluate((list) => {
+						const value = [...list.querySelectorAll('dd')].find((dd) => dd.textContent?.trim());
+						return (
+							value!.getBoundingClientRect().top - list.closest('td')!.getBoundingClientRect().top
+						);
+					})
+			)
+		);
+		expect(Math.abs(tops[1] - tops[0]), `${width} first line`).toBeLessThan(1);
 		// The other account shows nothing new.
 		const wallet = page
 			.getByRole('row')
