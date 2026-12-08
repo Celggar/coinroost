@@ -126,6 +126,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "Read the file with this profile instead of the account's own: one in the account's currency and of its kind,\nsuch as a card's statement PDF for a card whose history came from its CSV.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {

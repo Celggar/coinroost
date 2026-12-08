@@ -1861,6 +1861,11 @@ export interface operations {
             query: {
                 /** @description The file's name, as the bank gave it. */
                 file_name: string;
+                /**
+                 * @description Read the file with this profile instead of the account's own: one in the account's currency and of its kind,
+                 *     such as a card's statement PDF for a card whose history came from its CSV.
+                 */
+                profile?: string;
             };
             header?: never;
             path: {

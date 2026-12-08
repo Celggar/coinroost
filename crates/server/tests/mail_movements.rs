@@ -426,3 +426,40 @@ async fn the_assistant_is_told_a_movement_is_still_pending(db: PgPool) {
         (Some("pending"), Some("2026-11-03T13:15:00Z"))
     );
 }
+
+#[sqlx::test]
+async fn a_card_whose_history_came_from_its_csv_takes_its_statement_pdf(db: PgPool) {
+    let api = Api::new(db.clone());
+    let user = api.household("Switch").await;
+    let body = json!({ "name": "Visa", "kind": "credit_card", "currency": "USD", "namespace": "visa",
+                       "profile": "bac-card" });
+    let (_, account) = api
+        .call("POST", "/api/v1/accounts", Some(&user.token), Some(body))
+        .await;
+    let id = account["id"].as_str().unwrap();
+    let send = async |profile: &str| {
+        let request = Request::builder()
+            .method("POST")
+            .uri(format!(
+                "/api/v1/accounts/{id}/imports?file_name=statement.pdf&profile={profile}"
+            ))
+            .header(header::AUTHORIZATION, format!("Bearer {}", user.token))
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .body(Body::from(STATEMENT.to_vec()))
+            .unwrap();
+        api.send(request).await
+    };
+    // A profile for another kind of account, or none at all, is refused.
+    let (status, problem) = send("coopeduc").await;
+    assert_eq!(
+        (status, problem["code"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("profile_kind_mismatch"))
+    );
+    assert_eq!(send("no-such-profile").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, report) = send("bac-card-pdf").await;
+    assert_eq!(
+        (status, report["batch"]["added"].as_i64()),
+        (StatusCode::CREATED, Some(12))
+    );
+    assert_eq!(report["batch"]["profile"], "bac-card-pdf");
+}

@@ -69,6 +69,33 @@ pub async fn target_any_profile(db: &PgPool, household_id: Uuid, account_id: Uui
     Ok(account_target(db, household_id, account_id).await?.1)
 }
 
+/// An account read with another profile than its own, when that profile is in the account's currency and of its
+/// kind.
+pub async fn target_reading(
+    db: &PgPool,
+    household_id: Uuid,
+    account_id: Uuid,
+    profile_id: &str,
+) -> ApiResult<Target> {
+    let target = target_any_profile(db, household_id, account_id).await?;
+    crate::routes::accounts::check_profile(profile_id, &target.currency)?;
+    let kind: String = sqlx::query_scalar("select kind from accounts where id = $1")
+        .bind(account_id)
+        .fetch_one(db)
+        .await?;
+    let profile = Profile::find(profile_id).ok_or(ApiError::NotFound)?;
+    if profile.kind.as_deref().is_some_and(|k| k != kind) {
+        return Err(ApiError::invalid(
+            "profile_kind_mismatch",
+            format!("profile {profile_id} reads another kind of account than {kind}"),
+        ));
+    }
+    Ok(Target {
+        profile_id: profile_id.to_owned(),
+        ..target
+    })
+}
+
 async fn account_target(
     db: &PgPool,
     household_id: Uuid,

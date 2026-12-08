@@ -40,6 +40,9 @@ pub struct BankFile(Vec<u8>);
 pub struct FileName {
     /// The file's name, as the bank gave it.
     file_name: String,
+    /// Read the file with this profile instead of the account's own: one in the account's currency and of its kind,
+    /// such as a card's statement PDF for a card whose history came from its CSV.
+    profile: Option<String>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -138,7 +141,10 @@ async fn import_file(
     file: Bytes,
 ) -> ApiResult<(StatusCode, Json<ImportReport>)> {
     let file_name = validate::text("file_name", &query.file_name, 255)?;
-    let target = import::target(&state.db, session.household_id, account_id).await?;
+    let target = match &query.profile {
+        None => import::target(&state.db, session.household_id, account_id).await?,
+        Some(id) => import::target_reading(&state.db, session.household_id, account_id, id).await?,
+    };
     let normalization = import::read(file.clone(), &target).await?;
     let upload = import::Upload {
         name: &file_name,
