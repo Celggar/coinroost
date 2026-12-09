@@ -265,11 +265,17 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 	await expect(
 		block(page).getByText(say('import.coverage_more_other', { count: 4 }))
 	).toBeVisible();
-	// Its top in the first screen, a line's height (24 px) above the bottom bar: nine rows took it to 850 px of 844 (round
-	// 1), and twelve names up to date would add their lines.
+	// The names up to date in two lines at most, each name on one: a long name that wrapped inside its box counted as one
+	// line for the limit, four lines in all (round 3).
+	const lines = await current(page)
+		.locator('.name')
+		.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+	expect(lines).toBeLessThanOrEqual(2.05);
+	// Its top in the first screen, 80 px of it above the bottom bar as round 2 left in English: nine rows took it to 850 px
+	// of 844 (round 1), and twelve names up to date would add their lines.
 	const top = await page.locator('label.drop').evaluate((e) => e.getBoundingClientRect().top);
 	const bar = await page.locator('nav.bar').evaluate((e) => e.getBoundingClientRect().top);
-	expect(top, `drop zone at ${top}, bottom bar at ${bar}`).toBeLessThan(bar - 24);
+	expect(top, `drop zone at ${top}, bottom bar at ${bar}`).toBeLessThan(bar - 80);
 	// The names up to date by their number, each held whole with the comma after it: a comma alone began a line, and 10
 	// came before 2 (round 2).
 	const wholes = Array.from({ length: 12 }, (_, k) => name(k + 9) + (k < 10 ? ',' : ''));

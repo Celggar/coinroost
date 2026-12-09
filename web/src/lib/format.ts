@@ -89,19 +89,20 @@ export function list(items: string[]): string {
 	return new Intl.ListFormat(tag(), { type: 'conjunction' }).format(items);
 }
 
-/** The same, in pieces to keep whole on a line, each item with the comma after it, and the text between them: «Ahorro /
- * BAC 3» split a name in two, and a comma left alone began the next line, «, Ahorro BAC 15» (import page, round 2). */
-export function listPieces(items: string[]): { whole: boolean; value: string }[] {
-	const pieces: { whole: boolean; value: string }[] = [];
+/** The same, in pieces to keep whole on a line, each item with the comma after it (`mark`), and the text between them:
+ * «Ahorro / BAC 3» split a name in two, and a comma left alone began the next line, «, Ahorro BAC 15» (import page,
+ * round 2). */
+export function listPieces(items: string[]): { whole: boolean; value: string; mark: string }[] {
+	const pieces: { whole: boolean; value: string; mark: string }[] = [];
 	for (const part of new Intl.ListFormat(tag(), { type: 'conjunction' }).formatToParts(items)) {
 		if (part.type === 'element') {
-			pieces.push({ whole: true, value: part.value });
+			pieces.push({ whole: true, value: part.value, mark: '' });
 			continue;
 		}
 		const [, mark = '', rest = ''] = /^(\S*)([\s\S]*)$/.exec(part.value) ?? [];
 		const last = pieces.at(-1);
-		if (last?.whole) last.value += mark;
-		if (rest) pieces.push({ whole: false, value: rest });
+		if (last?.whole) last.mark = mark;
+		if (rest) pieces.push({ whole: false, value: rest, mark: '' });
 	}
 	return pieces;
 }

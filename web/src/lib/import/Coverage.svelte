@@ -113,12 +113,12 @@
 					</p>
 				{/if}
 				{#if current.length}
-					<!-- The accounts up to date share one line: they need nothing. Each name stays whole on a line, its comma with it. -->
+					<!-- The accounts up to date share one line: they need nothing. Each name stays on one line, its comma with it. -->
 					<p class="row current">
 						<span class="chip ok">{delayName('up_to_date')}</span>
 						<span class="name"
 							>{#each listPieces(current) as piece, n (n)}{#if piece.whole}<span class="whole"
-										>{piece.value}</span
+										><span class="label">{piece.value}</span>{piece.mark}</span
 									>{:else}{piece.value}{/if}{/each}</span
 						>
 					</p>
@@ -183,8 +183,16 @@
 	.current .name {
 		grid-column: 2 / -1;
 	}
+	/* One line each, never split: a name longer than the line ends in «…», its comma kept. A name that wrapped inside its
+	   box made one line for the phone's two-line limit however many it took: four lines, no «…», 48 px more (round 3). */
 	.whole {
-		display: inline-block;
+		display: inline-flex;
+		max-width: 100%;
+	}
+	.label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.days {
 		color: var(--muted);
