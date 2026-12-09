@@ -208,5 +208,13 @@
 		.more {
 			display: block;
 		}
+		/* Many accounts up to date make a long line: two lines of it, the whole list one link away on Cobertura. */
+		.current .name {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow: hidden;
+		}
 	}
 </style>

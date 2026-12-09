@@ -213,9 +213,10 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 	await context.addCookies(session.cookies);
 	const page = await context.newPage();
 	await page.setViewportSize({ width: 390, height: 844 });
-	// Ten accounts with long names, nine of them late: the API's answer stood in for, the same shape.
+	// Twenty-one accounts with long names, nine of them late and twelve up to date: the API's answer stood in for, the
+	// same shape.
 	const ids = Array.from(
-		{ length: 10 },
+		{ length: 21 },
 		(_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 	);
 	const name = (n: number) => `Scheduled savings account number ${n + 1} at the bank`;
@@ -247,7 +248,8 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 	await expect(
 		block(page).getByText(say('import.coverage_more_other', { count: 4 }))
 	).toBeVisible();
-	// Its top above the bottom bar with room to read its title: nine rows took it to 850 px of 844 (round 1).
+	// Its top above the bottom bar with room to read its title: nine rows took it to 850 px of 844 (round 1), and twelve
+	// names up to date would add their lines.
 	const top = await page.locator('label.drop').evaluate((e) => e.getBoundingClientRect().top);
 	expect(top).toBeLessThan(700);
 	await page.close();
