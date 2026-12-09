@@ -1,49 +1,91 @@
 <script lang="ts">
 	// What to download from the bank first: the accounts with a bank file (cash has none to import), the most behind
 	// first as the API orders them, from the answer the Cuentas badge counts. A new answer (a confirmed import) replaces
-	// the list behind one fade, its room gliding, so the drop zone and the files under it move with it, never in a frame.
-	import { untrack } from 'svelte';
+	// the card behind one fade, its room gliding, so the drop zone and the files under it move with it, never in a frame.
+	import { tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Schemas } from '#lib/api/client.ts';
 	import { delayName, tones } from '#lib/coverage.ts';
-	import { list } from '#lib/format.ts';
-	import { followContent } from '#lib/motion.ts';
+	import { listParts } from '#lib/format.ts';
 	import { plural, t } from '#lib/i18n.svelte.ts';
+	import { fadeThrough } from '#lib/motion.ts';
 	import { coverage } from '#lib/nav/counts.svelte.ts';
-	import { behindFade } from '#lib/ui/hold-room.ts';
+	import { glideRoom } from '#lib/ui/hold-room.ts';
+
+	/** Rows a phone shows: nine long names took the drop zone out of its first screen (round 1, 850 px of 844). */
+	const PHONE_ROWS = 5;
 
 	let { accounts }: { accounts: Schemas['Account'][] } = $props();
 
 	const importable = $derived(new Set(accounts.filter((a) => a.profile).map((a) => a.id)));
 	const answer = $derived(coverage.items?.filter((i) => importable.has(i.account_id)) ?? null);
-	// The answer as it stood when the block opened, then each new one, behind the fade.
+	// The answer as it stood when the card opened, then each new one, behind the fade.
 	let shown = $state(untrack(() => answer));
 	let box = $state<HTMLElement>();
-	const change = behindFade(() => box);
+	let changing = Promise.resolve();
 	$effect(() => {
 		const next = answer;
 		if (JSON.stringify(next) === JSON.stringify(untrack(() => shown))) return;
-		untrack(() => change.run(() => (shown = next)));
+		changing = changing.then(() => replace(next));
 	});
+
+	/** What follows the card in the page's column: the drop zone and the files. */
+	function followers(node: HTMLElement): HTMLElement[] {
+		const out: HTMLElement[] = [];
+		for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {
+			if (next instanceof HTMLElement) out.push(next);
+		}
+		return out;
+	}
+
+	/** The new answer behind one fade of the whole card, its room gliding to the new height. Where nothing may slide, what
+	 * follows fades out with it and comes back at its new place: alone, it went from shown to hidden in one frame and its
+	 * card's edge jumped 109 px (round 1). */
+	async function replace(next: typeof shown) {
+		const fit = box;
+		if (!fit) {
+			shown = next;
+			return;
+		}
+		const along = prefersReducedMotion.current ? followers(fit) : [];
+		await fadeThrough([fit, ...along], async () => {
+			const room = fit.offsetHeight;
+			fit.style.minHeight = `${room}px`;
+			shown = next;
+			await tick();
+			const content = fit.firstElementChild;
+			const height = content instanceof HTMLElement ? content.offsetHeight : room;
+			// The glide holds the height while it runs and leaves it to the content after, so the card keeps following its
+			// lines when the window changes. A box that followed its content on its own faded what follows in a second time
+			// under reduced motion, after this fade, and hid it again for 100 ms (round 2 e2e).
+			glideRoom(fit, room, height);
+			fit.style.minHeight = '';
+		});
+	}
+
 	const behind = $derived(shown?.filter((i) => i.delay !== 'up_to_date') ?? []);
 	const current = $derived(shown?.filter((i) => i.delay === 'up_to_date').map((i) => i.name) ?? []);
 </script>
 
-<section class="card coverage" aria-labelledby="coverage-title">
-	<div class="head">
-		<h2 id="coverage-title">{t('import.coverage_title')}</h2>
-		<a href="/coverage">{t('import.coverage_all')}</a>
-	</div>
-	<!-- The box follows its first child's height, so its room glides when an answer replaces another. -->
-	<div class="fit" bind:this={box} use:followContent>
-		<div class="answer">
-			{#if shown === null}
-				<p class="hint">{t('coverage.failed')}</p>
-			{:else}
+<!-- The card's box: its room glides when an answer replaces another. -->
+<div class="fit" bind:this={box}>
+	<section class="card coverage" aria-labelledby="coverage-title">
+		<div class="head">
+			<h2 id="coverage-title">{t('import.coverage_title')}</h2>
+			<a href="/coverage">{t('import.coverage_all')}</a>
+		</div>
+		{#if shown === null}
+			<p class="hint">{t('coverage.failed')}</p>
+		{:else}
+			{#if behind.length}
+				<p class="hint">{t('import.coverage_hint')}</p>
+			{/if}
+			<!-- One grid for the rows and the «Al día» line, so the chips make one column and the names start on one edge. -->
+			<div class="table">
 				{#if behind.length}
-					<p class="hint">{t('import.coverage_hint')}</p>
 					<ul class="rows">
-						{#each behind as item (item.account_id)}
-							<li class="row">
+						{#each behind as item, n (item.account_id)}
+							<li class="row" class:extra={n >= PHONE_ROWS}>
 								<span class="chip {tones[item.delay]}">{delayName(item.delay)}</span>
 								<span class="name">{item.name}</span>
 								{#if item.days_since !== null && item.days_since !== undefined}
@@ -59,82 +101,112 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if current.length}
-					<!-- The accounts up to date share one line: they need nothing, and as rows they pushed the drop zone out of
-					     a phone's first screen. -->
-					<p class="row current">
-						<span class="chip ok">{delayName('up_to_date')}</span>
-						<span class="name">{list(current)}</span>
+				{#if behind.length > PHONE_ROWS}
+					<p class="more hint">
+						{plural(
+							behind.length - PHONE_ROWS,
+							'import.coverage_more_one',
+							'import.coverage_more_other'
+						)}
 					</p>
 				{/if}
-			{/if}
-		</div>
-	</div>
-</section>
+				{#if current.length}
+					<!-- The accounts up to date share one line: they need nothing. Each name stays whole on a line. -->
+					<p class="row current">
+						<span class="chip ok">{delayName('up_to_date')}</span>
+						<span class="name"
+							>{#each listParts(current) as part, n (n)}{#if part.type === 'element'}<span
+										class="whole">{part.value}</span
+									>{:else}{part.value}{/if}{/each}</span
+						>
+					</p>
+				{/if}
+			</div>
+		{/if}
+	</section>
+</div>
 
 <style>
+	.coverage {
+		gap: var(--space-md);
+	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-xs) var(--space-md);
+		column-gap: var(--space-md);
 	}
 	h2 {
 		margin: 0;
 	}
-	.answer {
-		display: grid;
-		gap: var(--space-md);
+	/* A link on its own, not inside running text: a finger's 44 px, as the app's buttons (it stood 24 px tall). */
+	.head a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
-	.answer p {
+	p {
 		margin: 0;
+	}
+	.table {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr) auto;
+		column-gap: var(--space-md);
+		row-gap: var(--space-sm);
+		align-items: baseline;
 	}
 	.rows {
 		display: grid;
-		gap: var(--space-sm);
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		row-gap: var(--space-sm);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	/* The chips stand in one column, so the states read down it; the days keep to the row's end. */
 	.row {
 		display: grid;
-		grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		align-items: baseline;
-		gap: var(--space-sm) var(--space-md);
 	}
 	.row .chip {
 		justify-self: start;
 	}
+	/* A long name splits into even lines: «pretty» still left «emergencias» alone on a phone's last line. */
+	.name {
+		text-wrap: balance;
+	}
 	.current .name {
 		grid-column: 2 / -1;
+	}
+	.whole {
+		display: inline-block;
 	}
 	.days {
 		color: var(--muted);
 		font-size: var(--text-sm);
 		white-space: nowrap;
 	}
-	/* A phone has no room for three columns: the days go under the name. */
+	.more {
+		display: none;
+		grid-column: 2 / -1;
+	}
+	/* A phone has no room for three columns: the days go under the name, and the rows past the first five are a line
+	   that counts them, so the drop zone starts in the first screen. */
 	@media (max-width: 560px) {
-		.row {
-			grid-template-columns: auto minmax(0, 1fr);
-			gap: 0 var(--space-sm);
+		.table {
+			grid-template-columns: max-content minmax(0, 1fr);
 		}
 		.days {
 			grid-column: 2;
 		}
-	}
-	.fit {
-		position: relative;
-	}
-	/* Clipped only while its height glides: at rest a focus ring past the box shows whole. */
-	.fit:global([data-moving]) {
-		overflow: clip;
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.fit {
-			transition: height var(--duration-medium) var(--ease-standard);
+		.row.extra {
+			display: none;
+		}
+		.more {
+			display: block;
 		}
 	}
 </style>

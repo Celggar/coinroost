@@ -125,7 +125,7 @@ test('the import page lists what to download first, in the API order, without ca
 async function watchSwap(page: Page) {
 	await page.evaluate(() => {
 		const w = window as unknown as { swaps: number[]; frames: number };
-		const fit = document.querySelector('[aria-labelledby="coverage-title"] .fit')!;
+		const fit = document.querySelector('[aria-labelledby="coverage-title"]')!.parentElement!;
 		const count = () => fit.querySelectorAll('li').length;
 		let last = count();
 		w.swaps = [];
@@ -184,7 +184,15 @@ test('under reduced motion, the drop zone takes its new place behind a fade', as
 	const page = await importPage(context);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await expect(rows(page)).toHaveCount(2);
-	await importInto(page, 'Plazo', () => expectFadedTop(page));
+	await importInto(page, 'Plazo', async () => {
+		await expectFadedTop(page);
+		// It fades out with the card before it moves: going from shown to hidden in one frame read as a flash (round 1).
+		const shades = await page.evaluate(() =>
+			(window as unknown as { tops: [number, number][] }).tops.map(([, shown]) => shown)
+		);
+		const falls = shades.slice(1).map((shown, i) => shades[i] - shown);
+		expect(Math.max(...falls), shades.map((v) => v.toFixed(2)).join(' ')).toBeLessThan(0.5);
+	});
 	await page.close();
 });
 
@@ -196,5 +204,51 @@ test('a failed coverage read leaves the import usable and says so', async ({ con
 	await expect(block(page).getByText(say('coverage.failed'))).toBeVisible();
 	await expect(rows(page)).toHaveCount(0);
 	await expect(page.getByLabel(say('import.choose'))).toBeEnabled();
+	await page.close();
+});
+
+test('on a phone the five most behind show, a line counts the rest, and the drop zone starts in sight', async ({
+	context
+}) => {
+	await context.addCookies(session.cookies);
+	const page = await context.newPage();
+	await page.setViewportSize({ width: 390, height: 844 });
+	// Ten accounts with long names, nine of them late: the API's answer stood in for, the same shape.
+	const ids = Array.from(
+		{ length: 10 },
+		(_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+	);
+	const name = (n: number) => `Scheduled savings account number ${n + 1} at the bank`;
+	const accounts = ids.map((id, n) => ({
+		id,
+		name: name(n),
+		kind: 'savings',
+		currency: 'USD',
+		namespace: `ahorro-${n}`,
+		profile: 'bac-account'
+	}));
+	const items = ids.map((account_id, n) => ({
+		account_id,
+		name: name(n),
+		latest: n < 9 ? '2026-04-01' : '2026-06-01',
+		days_since: n < 9 ? 65 : 4,
+		delay: n < 9 ? 'late' : 'up_to_date',
+		ranges: [],
+		gaps: []
+	}));
+	await page.route('**/api/v1/accounts', (route) => route.fulfill({ json: { items: accounts } }));
+	await page.route('**/api/v1/coverage*', (route) =>
+		route.fulfill({ json: { today: TODAY, items } })
+	);
+	await page.goto('/import');
+	// Nine rows in the list, five of them shown (the others are counted, hidden from sight and from the reader alike).
+	await expect(block(page).locator('li')).toHaveCount(9);
+	await expect(rows(page)).toHaveCount(5);
+	await expect(
+		block(page).getByText(say('import.coverage_more_other', { count: 4 }))
+	).toBeVisible();
+	// Its top above the bottom bar with room to read its title: nine rows took it to 850 px of 844 (round 1).
+	const top = await page.locator('label.drop').evaluate((e) => e.getBoundingClientRect().top);
+	expect(top).toBeLessThan(700);
 	await page.close();
 });

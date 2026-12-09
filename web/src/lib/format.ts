@@ -89,6 +89,11 @@ export function list(items: string[]): string {
 	return new Intl.ListFormat(tag(), { type: 'conjunction' }).format(items);
 }
 
+/** The same, in parts, so each item can be kept whole on a line: «Ahorro / BAC 3» split a name in two (import page). */
+export function listParts(items: string[]): { type: string; value: string }[] {
+	return new Intl.ListFormat(tag(), { type: 'conjunction' }).formatToParts(items);
+}
+
 /** A date that holds together inside running text (no-break spaces): never «15 may» on one line, «2026» on the next. */
 export function wholeDay(iso: string): string {
 	return day(iso).replaceAll(' ', '\u00a0');
