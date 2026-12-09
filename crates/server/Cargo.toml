@@ -53,6 +53,7 @@ uuid = { version = "1.29.0", features = ["v4", "serde"] }
 
 [dev-dependencies]
 calamine = { version = "=0.36.1", default-features = false }
+zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

@@ -78,6 +78,12 @@ fn sheets(bytes: Vec<u8>) -> Vec<(String, Range<Data>)> {
     book.worksheets()
 }
 
+/// One part of the file as text, e.g. `xl/styles.xml`.
+fn part(bytes: &[u8], name: &str) -> String {
+    let mut book = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    std::io::read_to_string(book.by_name(name).unwrap()).unwrap()
+}
+
 fn text(range: &Range<Data>, cell: (u32, u32)) -> String {
     range.get_value(cell).map(ToString::to_string).unwrap_or_default()
 }
@@ -117,6 +123,18 @@ async fn the_file_says_what_the_payroll_answer_says(db: PgPool) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(name, "attachment; filename=\"acme-payroll-2026-04-10.xlsx\"");
+    // A month named by the format follows the reader's language unless the format names its own.
+    let styles = part(&bytes, "xl/styles.xml");
+    let named: Vec<&str> = styles
+        .split("formatCode=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .filter(|code| code.contains("mmm"))
+        .collect();
+    assert!(
+        !named.is_empty() && named.iter().all(|code| code.starts_with("[$-409]")),
+        "{named:?}"
+    );
     let book = sheets(bytes);
     let (title, first) = &book[0];
     assert_eq!(title, "Owes you");

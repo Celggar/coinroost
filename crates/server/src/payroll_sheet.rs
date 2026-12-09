@@ -131,7 +131,8 @@ impl Styles {
         };
         let date = match lang {
             Lang::Es => "dd/mm/yyyy",
-            Lang::En => "mmm d, yyyy",
+            // The month's name in English wherever the file is opened, not in the reader's own language.
+            Lang::En => "[$-409]mmm d, yyyy",
         };
         let base = Format::new()
             .set_font_name("Arial")
@@ -153,11 +154,7 @@ impl Styles {
             muted: base.clone().set_font_color("595959"),
             header: header.clone(),
             text: base.clone(),
-            wrap: base
-                .clone()
-                .set_text_wrap()
-                .set_align(FormatAlign::Left)
-                .set_indent(1),
+            wrap: base.clone().set_text_wrap(),
             date: base.clone().set_num_format(date).set_align(FormatAlign::Left),
             money: base
                 .clone()
@@ -168,7 +165,7 @@ impl Styles {
             lead,
             total_money: figure.clone().set_border_top(FormatBorder::Thin),
             headline: figure,
-            rule: Format::new().set_border_top(FormatBorder::Thin),
+            rule: base.clone().set_border_top(FormatBorder::Thin),
             owed: base.clone().set_font_color("9C0006"),
             late: base.clone().set_font_color("7A4E00"),
             paid: base.set_font_color("1D6B35"),
