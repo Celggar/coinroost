@@ -40,12 +40,31 @@ pub struct ExportQuery {
 #[expect(dead_code, reason = "it only describes the response body in the contract")]
 pub struct Workbook(Vec<u8>);
 
+/// A Latin letter with a mark, as the plain letter: a name keeps its words whole in the file name.
+fn plain(c: char) -> Option<char> {
+    const MARKED: [(&str, char); 7] = [
+        ("àáâãäå", 'a'),
+        ("èéêë", 'e'),
+        ("ìíîï", 'i'),
+        ("òóôõö", 'o'),
+        ("ùúûü", 'u'),
+        ("ñ", 'n'),
+        ("ç", 'c'),
+    ];
+    MARKED
+        .iter()
+        .find(|(marked, _)| marked.contains(c))
+        .map(|(_, letter)| *letter)
+}
+
 /// The file's name: the employer's name in lowercase letters, digits and hyphens, then the day.
 fn file_name(employer: &str, as_of: Date) -> String {
     let mut slug = String::new();
     for c in employer.chars().flat_map(char::to_lowercase) {
         if c.is_ascii_alphanumeric() {
             slug.push(c);
+        } else if let Some(letter) = plain(c) {
+            slug.push(letter);
         } else if !slug.is_empty() && !slug.ends_with('-') {
             slug.push('-');
         }
@@ -101,8 +120,12 @@ mod tests {
         );
         assert_eq!(
             file_name("Müller & Søn", date!(2026 - 06 - 05)),
-            "m-ller-s-n-2026-06-05.xlsx"
+            "muller-s-n-2026-06-05.xlsx"
         );
         assert_eq!(file_name("¿?", date!(2026 - 06 - 05)), "payroll-2026-06-05.xlsx");
+        assert_eq!(
+            file_name("Café Crème", date!(2026 - 06 - 05)),
+            "cafe-creme-2026-06-05.xlsx"
+        );
     }
 }

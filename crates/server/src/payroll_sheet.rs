@@ -108,10 +108,14 @@ struct Styles {
     wrap: Format,
     date: Format,
     money: Format,
+    /// The summary's total label, bold and large; `total` is the same with the line over the total row.
+    lead: Format,
     total: Format,
     total_money: Format,
     /// The summary's total, beside its label.
     headline: Format,
+    /// The total row's line over the cells it leaves empty.
+    rule: Format,
     /// A fortnight's state word, in the colour of its state (the word says it; the colour helps it stand out).
     owed: Format,
     late: Format,
@@ -138,32 +142,33 @@ impl Styles {
             .set_bold()
             .set_background_color("E6F2EA")
             .set_border_bottom(FormatBorder::Thin);
+        let lead = base.clone().set_bold().set_font_size(13);
+        let figure = lead
+            .clone()
+            .set_num_format(&money)
+            .set_align(FormatAlign::Right)
+            .set_indent(1);
         Styles {
             title: base.clone().set_bold().set_font_size(16),
             muted: base.clone().set_font_color("595959"),
             header: header.clone(),
             text: base.clone(),
-            wrap: base.clone().set_text_wrap(),
+            wrap: base
+                .clone()
+                .set_text_wrap()
+                .set_align(FormatAlign::Left)
+                .set_indent(1),
             date: base.clone().set_num_format(date).set_align(FormatAlign::Left),
-            money: base.clone().set_num_format(&money).set_indent(1),
-            total: base
+            money: base
                 .clone()
-                .set_bold()
-                .set_font_size(13)
-                .set_border_top(FormatBorder::Thin),
-            total_money: base
-                .clone()
-                .set_bold()
-                .set_font_size(13)
                 .set_num_format(&money)
-                .set_indent(1)
-                .set_border_top(FormatBorder::Thin),
-            headline: base
-                .clone()
-                .set_bold()
-                .set_font_size(13)
-                .set_num_format(&money)
-                .set_align(FormatAlign::Left),
+                .set_align(FormatAlign::Right)
+                .set_indent(1),
+            total: lead.clone().set_border_top(FormatBorder::Thin),
+            lead,
+            total_money: figure.clone().set_border_top(FormatBorder::Thin),
+            headline: figure,
+            rule: Format::new().set_border_top(FormatBorder::Thin),
             owed: base.clone().set_font_color("9C0006"),
             late: base.clone().set_font_color("7A4E00"),
             paid: base.set_font_color("1D6B35"),
@@ -260,7 +265,7 @@ fn owed_sheet(
             .map(|_| ());
     }
     let owed = i64::try_from(e.owed.len()).unwrap_or(i64::MAX);
-    sheet.write_string_with_format(3, 0, w.get("payroll.export.total"), &s.total)?;
+    sheet.write_string_with_format(3, 0, w.get("payroll.export.total"), &s.lead)?;
     sheet.write_number_with_format(3, 1, money(e.owed_total_minor), &s.headline)?;
     let count = if owed == 0 {
         w.get("payroll.owes_nothing")
@@ -288,6 +293,9 @@ fn owed_sheet(
     }
     let last = 7 + u32::try_from(e.owed.len()).unwrap_or(0);
     sheet.write_string_with_format(last, 0, w.get("payroll.export.total"), &s.total)?;
+    for col in 1..4 {
+        sheet.write_blank(last, col, &s.rule)?;
+    }
     sheet.write_number_with_format(last, 4, money(e.owed_total_minor), &s.total_money)?;
     sheet.set_freeze_panes(7, 0)?;
     sheet.set_repeat_rows(6, 6)?;
@@ -338,7 +346,7 @@ fn history_sheet(
     Ok(())
 }
 
-/// Gives each column its width in characters (the bank's description wraps at its 60), and makes the sheet print
+/// Gives each column its width in characters (the bank's description wraps at its 34), and makes the sheet print
 /// one page wide. Set, not measured: a width fitted to one font showed `###` in another (Calc without Calibri).
 fn layout(sheet: &mut Worksheet, widths: &[f64]) -> Result<(), XlsxError> {
     for (col, width) in (0u16..).zip(widths) {
@@ -361,7 +369,7 @@ pub fn workbook(e: &EmployerPayroll, as_of: Date, lang: Lang) -> Result<Vec<u8>,
     layout(owed, &[36.0, 18.0, 16.0, 16.0, 16.0])?;
     let history = book.add_worksheet();
     history_sheet(history, e, as_of, &w, &s)?;
-    layout(history, &[36.0, 14.0, 16.0, 16.0, 16.0, 16.0, 60.0])?;
+    layout(history, &[32.0, 12.0, 13.0, 14.0, 14.0, 14.0, 34.0])?;
     book.save_to_buffer()
 }
 
