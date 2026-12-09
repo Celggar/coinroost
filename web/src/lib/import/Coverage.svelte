@@ -1,19 +1,20 @@
 <script lang="ts">
-	// What to download from the bank first: the accounts with a bank file (cash has none to import), the most behind
-	// first as the API orders them, from the answer the Cuentas badge counts. A new answer (a confirmed import) replaces
+	// What to download from the bank, and from when: the accounts with a bank file (cash has none to import), the most
+	// behind first as the API orders them, each with the date its next statement starts, from the answer the Cuentas badge
+	// counts. A new answer (a confirmed import) replaces
 	// the card behind one fade, its room gliding, so the drop zone and the files under it move with it, never in a frame.
 	import { tick, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Schemas } from '#lib/api/client.ts';
 	import { delayName, tones } from '#lib/coverage.ts';
-	import { byName, listPieces } from '#lib/format.ts';
+	import { day } from '#lib/format.ts';
 	import { plural, t } from '#lib/i18n.svelte.ts';
 	import { fadeThrough } from '#lib/motion.ts';
 	import { coverage } from '#lib/nav/counts.svelte.ts';
 	import { glideRoom } from '#lib/ui/hold-room.ts';
 
-	/** Rows a phone shows: nine long names took the drop zone out of its first screen (round 1, 850 px of 844). */
-	const PHONE_ROWS = 5;
+	/** Accounts a phone shows: nine long names took the drop zone out of its first screen (round 1, 850 px of 844). */
+	const PHONE_ROWS = 9;
 
 	let { accounts }: { accounts: Schemas['Account'][] } = $props();
 
@@ -63,10 +64,26 @@
 		});
 	}
 
-	const behind = $derived(shown?.filter((i) => i.delay !== 'up_to_date') ?? []);
-	const current = $derived(
-		byName(shown?.filter((i) => i.delay === 'up_to_date').map((i) => i.name) ?? [])
-	);
+	type Item = Schemas['AccountCoverage'];
+	type Group = { delay: Schemas['Delay']; items: { item: Item; n: number }[] };
+
+	/** The accounts under their state, in the API's order (most behind first), each numbered for the phone's limit. Every
+	 * one has a line: an account up to date still needs its date to download from (his #504). */
+	const groups = $derived.by(() => {
+		const out: Group[] = [];
+		(shown ?? []).forEach((item, n) => {
+			const last = out.at(-1);
+			if (last?.delay === item.delay) last.items.push({ item, n });
+			else out.push({ delay: item.delay, items: [{ item, n }] });
+		});
+		return out;
+	});
+	const count = $derived(shown?.length ?? 0);
+
+	const from = (item: Item) =>
+		item.export_from
+			? t('import.coverage_from', { date: day(item.export_from) })
+			: t('import.coverage_from_start');
 </script>
 
 <!-- The card's box: its room glides when an answer replaces another. -->
@@ -78,49 +95,26 @@
 		</div>
 		{#if shown === null}
 			<p class="hint">{t('coverage.failed')}</p>
-		{:else}
-			{#if behind.length}
-				<p class="hint">{t('import.coverage_hint')}</p>
-			{/if}
-			<!-- One grid for the rows and the «Al día» line, so the chips make one column and the names start on one edge. -->
+		{:else if count}
+			<p class="hint">{t('import.coverage_hint')}</p>
+			<!-- One grid for every group, so the chips make one column and the names and dates start on one edge each. -->
 			<div class="table">
-				{#if behind.length}
-					<ul class="rows">
-						{#each behind as item, n (item.account_id)}
-							<li class="row" class:extra={n >= PHONE_ROWS}>
-								<span class="chip {tones[item.delay]}">{delayName(item.delay)}</span>
-								<span class="name">{item.name}</span>
-								{#if item.days_since !== null && item.days_since !== undefined}
-									<span class="days"
-										>{plural(
-											item.days_since,
-											'import.coverage_days_one',
-											'import.coverage_days_other'
-										)}</span
-									>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-				{#if behind.length > PHONE_ROWS}
+				{#each groups as group (group.delay)}
+					<div class="group" class:extra={group.items[0].n >= PHONE_ROWS}>
+						<span class="chip {tones[group.delay]}">{delayName(group.delay)}</span>
+						<ul class="rows" aria-label={delayName(group.delay)}>
+							{#each group.items as { item, n } (item.account_id)}
+								<li class="row" class:extra={n >= PHONE_ROWS}>
+									<span class="name">{item.name}</span>
+									<span class="from">{from(item)}</span>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+				{#if count > PHONE_ROWS}
 					<p class="more hint">
-						{plural(
-							behind.length - PHONE_ROWS,
-							'import.coverage_more_one',
-							'import.coverage_more_other'
-						)}
-					</p>
-				{/if}
-				{#if current.length}
-					<!-- The accounts up to date share one line: they need nothing. Each name stays on one line, its comma with it. -->
-					<p class="row current">
-						<span class="chip ok">{delayName('up_to_date')}</span>
-						<span class="name"
-							>{#each listPieces(current) as piece, n (n)}{#if piece.whole}<span class="whole"
-										><span class="label">{piece.value}</span>{piece.mark}</span
-									>{:else}{piece.value}{/if}{/each}</span
-						>
+						{plural(count - PHONE_ROWS, 'import.coverage_more_one', 'import.coverage_more_other')}
 					</p>
 				{/if}
 			</div>
@@ -151,16 +145,28 @@
 	p {
 		margin: 0;
 	}
+	/* Three columns: the state, the name, the date. A group's chip sits beside its first line; its other lines leave the
+	   first column empty, so the names and the dates each start on one edge. The date follows the longest name, not the
+	   card's far edge: at 1440 px a name and its date stood 500 px apart. */
 	.table {
 		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr) auto;
+		grid-template-columns: max-content minmax(0, max-content) max-content;
 		column-gap: var(--space-md);
 		row-gap: var(--space-sm);
 		align-items: baseline;
 	}
-	.rows {
+	.group {
 		display: grid;
 		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+	}
+	.group .chip {
+		justify-self: start;
+	}
+	.rows {
+		display: grid;
+		grid-column: 2 / -1;
 		grid-template-columns: subgrid;
 		row-gap: var(--space-sm);
 		margin: 0;
@@ -173,58 +179,48 @@
 		grid-template-columns: subgrid;
 		align-items: baseline;
 	}
-	.row .chip {
-		justify-self: start;
-	}
 	/* A long name splits into even lines: «pretty» still left «emergencias» alone on a phone's last line. */
 	.name {
 		text-wrap: balance;
 	}
-	.current .name {
-		grid-column: 2 / -1;
-	}
-	/* One line each, never split: a name longer than the line ends in «…», its comma kept. A name that wrapped inside its
-	   box made one line for the phone's two-line limit however many it took: four lines, no «…», 48 px more (round 3). */
-	.whole {
-		display: inline-flex;
-		max-width: 100%;
-	}
-	.label {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.days {
-		color: var(--muted);
-		font-size: var(--text-sm);
+	/* The date is what he came for (#504): the text's own colour, its figures aligned, never split. */
+	.from {
+		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
 	.more {
 		display: none;
-		grid-column: 2 / -1;
+		grid-column: 1 / -1;
 	}
-	/* A phone has no room for three columns: the days go under the name, and the rows past the first five are a line
-	   that counts them, so the drop zone starts in the first screen. */
+	/* A phone has no room for three columns: each chip heads its group on a line of its own, and each account is one line,
+	   its name cut with «…» before its date is. Past the first accounts a line counts the rest, so the drop zone starts in
+	   the first screen. */
 	@media (max-width: 560px) {
 		.table {
-			grid-template-columns: max-content minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) max-content;
+			row-gap: var(--space-xs);
 		}
-		.days {
-			grid-column: 2;
+		.group {
+			row-gap: var(--space-xs);
 		}
-		.row.extra {
+		.group .chip {
+			grid-column: 1 / -1;
+		}
+		.rows {
+			grid-column: 1 / -1;
+			row-gap: var(--space-xs);
+		}
+		.name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.row.extra,
+		.group.extra {
 			display: none;
 		}
 		.more {
 			display: block;
-		}
-		/* Many accounts up to date make a long line: two lines of it, the whole list one link away on Cobertura. */
-		.current .name {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			overflow: hidden;
 		}
 	}
 </style>

@@ -120,6 +120,12 @@
 									{:else}
 										<span class="hint">{t('coverage.no_imports')}</span>
 									{/each}
+									<!-- What the files say about the next one: from when to download it (his #504), as the import page says. -->
+									{#if item.export_from}
+										<div class="next">
+											{t('coverage.export_from', { date: day(item.export_from) })}
+										</div>
+									{/if}
 								</td>
 								<td data-label={t('coverage.gaps')} class="ranges">
 									{#each item.gaps as gap (gap.from)}
@@ -210,5 +216,13 @@
 	}
 	td div + div {
 		margin-top: var(--space-xs);
+	}
+	/* The next download's date, under the files it follows from: the hint's colour, so the ranges stay the cell's data.
+	   It takes the width the ranges give the column and wraps in it, never widening it: as wide as it likes, it pushed
+	   the table 30 px past its card at 1100 px. */
+	.next {
+		contain: inline-size;
+		color: var(--muted);
+		font-size: var(--text-sm);
 	}
 </style>
