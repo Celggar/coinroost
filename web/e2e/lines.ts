@@ -39,6 +39,8 @@ export async function ownLines(target: Locator): Promise<number> {
  * pixels it runs into the tab's padding. */
 export async function widestTabs(page: Page): Promise<{ lines: number; spill: number }[]> {
 	const nav = page.locator('nav.tabs');
+	// The counts load after the tabs: the badge copied onto every tab must be there first.
+	await nav.locator('.badge').first().waitFor();
 	await nav.evaluate((element) => {
 		const badge = element.querySelector('.badge');
 		for (const name of element.querySelectorAll('.name')) {
