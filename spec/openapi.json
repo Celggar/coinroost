@@ -3065,6 +3065,14 @@
               "$ref": "#/components/schemas/Gap"
             },
             "description": "The holes between those ranges."
+          },
+          "export_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "From when to download its next statement: a week before the end of its last imported file. The file, not\n`latest`: a row entered by hand can sit later and would skip the file's missing days. Null without a file."
           }
         }
       },

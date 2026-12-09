@@ -276,7 +276,7 @@ async fn coverage_lists_every_account(db: PgPool) {
     let api = Api::new(db);
     let user = api.household("Coverage").await;
     let account = bac_account(&api, &user).await;
-    account_without_data(&api, &user).await;
+    cash_account(&api, &user).await;
     upload(&api, &user, &account, BAC_FILE).await;
     let (status, coverage) = api
         .call(
@@ -306,10 +306,55 @@ async fn coverage_lists_every_account(db: PgPool) {
     );
 }
 
-async fn account_without_data(api: &Api, user: &User) {
+#[sqlx::test]
+async fn coverage_says_from_when_to_download(db: PgPool) {
+    let api = Api::new(db);
+    let user = api.household("Export from").await;
+    let account = bac_account(&api, &user).await;
+    // The fixture runs from 2 to 31 May.
+    upload(&api, &user, &account, BAC_FILE).await;
+    // A row entered by hand after the file, and an account with hand-entered rows and no file at all.
+    let cash = cash_account(&api, &user).await;
+    for (id, date) in [(&account, "2026-06-10"), (&cash, "2026-06-12")] {
+        let legs = json!([{ "account_id": id, "amount_minor": -1500, "statement_text": "CAFE" }]);
+        let body = json!({ "date": date, "description": "CAFE", "legs": legs });
+        let (status, made) = api
+            .call("POST", "/api/v1/transactions", Some(&user.token), Some(body))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{made}");
+    }
+    let (status, coverage) = api
+        .call(
+            "GET",
+            "/api/v1/coverage?today=2026-06-20",
+            Some(&user.token),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{coverage}");
+    let item = |id: &str| {
+        let items = coverage["items"].as_array().unwrap();
+        items.iter().find(|i| i["account_id"] == id).cloned().unwrap()
+    };
+    // A week before the file's end, not before the later hand-entered row.
+    let bac = item(&account);
+    assert_eq!(
+        (&bac["latest"], &bac["export_from"]),
+        (&json!("2026-06-10"), &json!("2026-05-24"))
+    );
+    // Without a file there is nothing to start from.
+    let cash = item(&cash);
+    assert_eq!(
+        (&cash["latest"], &cash["export_from"]),
+        (&json!("2026-06-12"), &Value::Null)
+    );
+}
+
+async fn cash_account(api: &Api, user: &User) -> String {
     let body = json!({ "name": "Cash", "kind": "cash", "currency": "USD", "namespace": "cash" });
-    let (status, _) = api
+    let (status, account) = api
         .call("POST", "/api/v1/accounts", Some(&user.token), Some(body))
         .await;
-    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(status, StatusCode::CREATED, "{account}");
+    account["id"].as_str().unwrap().to_owned()
 }

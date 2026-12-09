@@ -8,7 +8,7 @@
 use axum::Json;
 use axum::extract::{Query, State};
 use serde::{Deserialize, Serialize};
-use time::{Date, OffsetDateTime};
+use time::{Date, Duration, OffsetDateTime};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -26,6 +26,9 @@ pub fn router() -> OpenApiRouter<AppState> {
 const WARNING_DAYS: i64 = 15;
 /// More days than this without data almost always means a missing statement.
 const LATE_DAYS: i64 = 40;
+/// Days the next download repeats of the last file: banks book some rows days after their date (cards, up to 2 days
+/// measured), and a repeated row is not imported twice, so a week costs nothing and catches them.
+const OVERLAP_DAYS: i64 = 7;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -86,6 +89,9 @@ pub struct AccountCoverage {
     ranges: Vec<DateRange>,
     /// The holes between those ranges.
     gaps: Vec<Gap>,
+    /// From when to download its next statement: a week before the end of its last imported file. The file, not
+    /// `latest`: a row entered by hand can sit later and would skip the file's missing days. Null without a file.
+    export_from: Option<Date>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -138,6 +144,7 @@ async fn coverage(
                 latest,
                 days_since,
                 delay: delay(days_since),
+                export_from: export_from(&ranges),
                 ranges,
                 gaps,
             }
@@ -147,6 +154,12 @@ async fn coverage(
         (a.delay, std::cmp::Reverse(a.days_since)).cmp(&(b.delay, std::cmp::Reverse(b.days_since)))
     });
     Ok(Json(Coverage { today, items }))
+}
+
+/// A week before the end of the last imported file, or none when no file was imported.
+fn export_from(ranges: &[DateRange]) -> Option<Date> {
+    let end = ranges.iter().map(|r| r.to).max()?;
+    end.checked_sub(Duration::days(OVERLAP_DAYS))
 }
 
 /// Merges imported ranges whose hole is at most [`WARNING_DAYS`] (statements of one account rarely end and start
