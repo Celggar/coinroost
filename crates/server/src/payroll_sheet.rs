@@ -362,6 +362,8 @@ fn layout(sheet: &mut Worksheet, widths: &[f64]) -> Result<(), XlsxError> {
 pub fn workbook(e: &EmployerPayroll, as_of: Date, lang: Lang) -> Result<Vec<u8>, XlsxError> {
     let (w, s) = (Words::new(lang), Styles::new(&e.currency, lang));
     let mut book = Workbook::new();
+    // Arial is the cells' font and the workbook's: column widths count its digits, alike in Excel and in Calc.
+    book.set_default_format(&Format::new().set_font_name("Arial").set_font_size(11), 19, 72)?;
     let title = w.fill("payroll.export.title", &[("employer", &e.name)]);
     book.set_properties(&DocProperties::new().set_title(&title));
     let owed = book.add_worksheet();
@@ -369,7 +371,7 @@ pub fn workbook(e: &EmployerPayroll, as_of: Date, lang: Lang) -> Result<Vec<u8>,
     layout(owed, &[36.0, 18.0, 16.0, 16.0, 16.0])?;
     let history = book.add_worksheet();
     history_sheet(history, e, as_of, &w, &s)?;
-    layout(history, &[32.0, 12.0, 13.0, 14.0, 14.0, 14.0, 34.0])?;
+    layout(history, &[29.0, 10.0, 12.0, 13.0, 14.0, 14.0, 28.0])?;
     book.save_to_buffer()
 }
 
