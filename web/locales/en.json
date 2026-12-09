@@ -563,7 +563,6 @@
 	"fortnight.2_inline": "second half of {month}",
 	"payroll.fortnights_other": "{count} fortnights",
 	"payroll.download": "Download Excel",
-	"payroll.download_hint": "The detail of what {employer} owes you, as an Excel sheet.",
 	"payroll.export.title": "{employer}: payments owed to you",
 	"payroll.export.as_of": "As of {date}",
 	"payroll.export.total": "Total owed",

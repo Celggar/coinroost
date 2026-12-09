@@ -1,10 +1,10 @@
 <script lang="ts">
 	// What one employer owes, from GET /payroll: the owed fortnights and their total, the ones not known yet, and
-	// the history folded.
+	// the history folded; and the same at the same day as an Excel file of its own (GET /payroll/{id}/export).
 	import { scrollable } from '#lib/ui/scrollable.ts';
 	import type { Schemas } from '#lib/api/client.ts';
 	import { day, LIST, money, wholeDay } from '#lib/format.ts';
-	import { plural, t } from '#lib/i18n.svelte.ts';
+	import { i18n, plural, t } from '#lib/i18n.svelte.ts';
 	import { follow } from '#lib/ui/hold-room.ts';
 	import {
 		daysText,
@@ -16,10 +16,14 @@
 		statusTone
 	} from './payroll.ts';
 
-	let { employer }: { employer: Schemas['EmployerPayroll'] } = $props();
+	let { employer, asOf }: { employer: Schemas['EmployerPayroll']; asOf: string } = $props();
 
 	const id = $props.id();
 	const c = $derived(employer.currency);
+	// The day and the language the card reads in, so the file says what the card says.
+	const file = $derived(
+		`/api/v1/payroll/${employer.employer_id}/export?${new URLSearchParams({ as_of: asOf, lang: i18n.locale })}`
+	);
 </script>
 
 <article class="employer" aria-labelledby="{id}-name">
@@ -147,6 +151,10 @@
 				</div>
 			</details>
 		{/if}
+		<!-- Named by the card's employer too: the summary holds one such link per employer. -->
+		<a class="button secondary download" href={file} download aria-describedby="{id}-name"
+			>{t('payroll.download')}</a
+		>
 	{/if}
 </article>
 
@@ -178,6 +186,10 @@
 	}
 	.label {
 		color: var(--muted);
+	}
+	/* Its own width, at the card's end, not stretched by the grid. */
+	.download {
+		justify-self: start;
 	}
 	/* The owed fortnights, one per line under their total, without the browser's bullets (no other list has them). */
 	.fortnights {

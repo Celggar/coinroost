@@ -563,7 +563,6 @@
 	"fortnight.2_inline": "II quincena de {month}",
 	"payroll.fortnights_other": "{count} quincenas",
 	"payroll.download": "Descargar Excel",
-	"payroll.download_hint": "El detalle de lo que te debe {employer}, en una hoja de Excel.",
 	"payroll.export.title": "{employer}: pagos que te debe",
 	"payroll.export.as_of": "Al {date}",
 	"payroll.export.total": "Total que te debe",

@@ -11,13 +11,13 @@ import {
 	checkLatePayroll,
 	checkLateRowFades,
 	checkOtherFades,
-	checkPayroll,
 	checkPayrollWithTop,
 	checkRowLeaves,
 	checkRowTap,
 	loadEmployers
 } from './dashboard.ts';
 import { watchDrops } from './focus.ts';
+import { checkPayroll } from './payroll.ts';
 import { expectCardGlides, expectPress, watchCard, watchPress } from './frames.ts';
 import { unfold } from './forms.ts';
 import { english, say } from './messages.ts';

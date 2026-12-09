@@ -58,7 +58,7 @@
 			<div class="stack" in:arrive>
 				<p class="hint">{t('payroll.as_of', { date: wholeDay(payroll.as_of) })}</p>
 				{#each payroll.employers as employer (employer.employer_id)}
-					<Employer {employer} />
+					<Employer {employer} asOf={payroll.as_of} />
 				{/each}
 			</div>
 		{/if}
