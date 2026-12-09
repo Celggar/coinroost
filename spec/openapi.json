@@ -2962,7 +2962,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The date of its latest transaction, imported or not."
+            "description": "The date of its latest booked transaction, imported or entered by hand. A purchase alert still waiting for its\nstatement is not a statement: counted, a card fed by alerts would never look behind."
           },
           "days_since": {
             "type": [

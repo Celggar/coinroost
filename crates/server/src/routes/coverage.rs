@@ -76,7 +76,8 @@ pub struct Gap {
 pub struct AccountCoverage {
     account_id: Uuid,
     name: String,
-    /// The date of its latest transaction, imported or not.
+    /// The date of its latest booked transaction, imported or entered by hand. A purchase alert still waiting for its
+    /// statement is not a statement: counted, a card fed by alerts would never look behind.
     latest: Option<Date>,
     /// Days from `latest` to today.
     days_since: Option<i64>,
@@ -108,7 +109,8 @@ async fn coverage(
     let accounts: Vec<(Uuid, String, Option<Date>)> = sqlx::query_as(
         "select a.id, a.name, (select max(l.posted_on) from legs l join transactions t on t.id = l.transaction_id
                                 left join categories c on c.id = t.category_id
-                                where l.account_id = a.id and c.kind is distinct from 'opening_balance')
+                                where l.account_id = a.id and l.status <> 'pending'
+                                  and c.kind is distinct from 'opening_balance')
          from accounts a where a.household_id = $1 order by a.name",
     )
     .bind(session.household_id)

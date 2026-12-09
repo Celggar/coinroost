@@ -94,7 +94,12 @@ async fn read(db: &PgPool, household: Uuid, raw: &[u8], verdict: Verdict) -> Out
 }
 
 async fn card(api: &Api, user: &User, last4: &[&str]) -> String {
-    let body = json!({ "name": "Card", "kind": "credit_card", "currency": "USD", "namespace": "card",
+    named_card(api, user, "Card", last4).await
+}
+
+async fn named_card(api: &Api, user: &User, name: &str, last4: &[&str]) -> String {
+    let namespace = name.to_lowercase().replace(' ', "-");
+    let body = json!({ "name": name, "kind": "credit_card", "currency": "USD", "namespace": namespace,
                        "profile": "bac-card-pdf" });
     let (status, account) = api
         .call("POST", "/api/v1/accounts", Some(&user.token), Some(body))
@@ -520,4 +525,49 @@ async fn an_account_counts_what_waits_for_its_statement(db: PgPool) {
         .filter(|l| l["not_on_statement"] == true)
         .count();
     assert_eq!(flagged, 2);
+}
+
+/// Coverage answers «what do I still have to download from the bank?»: a purchase alert is not a statement, so a card
+/// fed only by alerts has no data, and one whose last statement is old stays as old as that statement.
+#[sqlx::test]
+async fn coverage_counts_what_statements_booked_not_alerts(db: PgPool) {
+    let api = Api::new(db.clone());
+    let user = api.household("Coverage").await;
+    let household = household(&db, &user).await;
+    let fed = card(&api, &user, &["2222"]).await;
+    upload(&api, &user, &fed, STATEMENT).await;
+    let alerted = named_card(&api, &user, "Other card", &["3333"]).await;
+    for last4 in ["2222", "3333"] {
+        let outcome = read(
+            &db,
+            household,
+            &alert(last4, "COMPRA RECIENTE", "8", "2026/12/18-18:00:00", "Aprobada"),
+            alert_verdict(),
+        )
+        .await;
+        assert_eq!((outcome.code, outcome.detail.as_str()), ("alert", "pending"));
+    }
+    let (status, coverage) = api
+        .call("GET", "/api/v1/coverage?today=2026-12-20", Some(&user.token), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{coverage}");
+    let item = |id: &str| {
+        coverage["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["account_id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    let fed = item(&fed);
+    assert_eq!(
+        (&fed["latest"], &fed["days_since"], &fed["delay"]),
+        (&json!("2026-12-03"), &json!(17), &json!("warning"))
+    );
+    let alerted = item(&alerted);
+    assert_eq!(
+        (&alerted["latest"], &alerted["delay"]),
+        (&Value::Null, &json!("no_data"))
+    );
 }

@@ -765,7 +765,8 @@ export interface components {
             name: string;
             /**
              * Format: date
-             * @description The date of its latest transaction, imported or not.
+             * @description The date of its latest booked transaction, imported or entered by hand. A purchase alert still waiting for its
+             *     statement is not a statement: counted, a card fed by alerts would never look behind.
              */
             latest?: string | null;
             /**
