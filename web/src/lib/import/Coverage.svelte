@@ -6,7 +6,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Schemas } from '#lib/api/client.ts';
 	import { delayName, tones } from '#lib/coverage.ts';
-	import { listParts } from '#lib/format.ts';
+	import { byName, listPieces } from '#lib/format.ts';
 	import { plural, t } from '#lib/i18n.svelte.ts';
 	import { fadeThrough } from '#lib/motion.ts';
 	import { coverage } from '#lib/nav/counts.svelte.ts';
@@ -64,7 +64,9 @@
 	}
 
 	const behind = $derived(shown?.filter((i) => i.delay !== 'up_to_date') ?? []);
-	const current = $derived(shown?.filter((i) => i.delay === 'up_to_date').map((i) => i.name) ?? []);
+	const current = $derived(
+		byName(shown?.filter((i) => i.delay === 'up_to_date').map((i) => i.name) ?? [])
+	);
 </script>
 
 <!-- The card's box: its room glides when an answer replaces another. -->
@@ -111,13 +113,13 @@
 					</p>
 				{/if}
 				{#if current.length}
-					<!-- The accounts up to date share one line: they need nothing. Each name stays whole on a line. -->
+					<!-- The accounts up to date share one line: they need nothing. Each name stays whole on a line, its comma with it. -->
 					<p class="row current">
 						<span class="chip ok">{delayName('up_to_date')}</span>
 						<span class="name"
-							>{#each listParts(current) as part, n (n)}{#if part.type === 'element'}<span
-										class="whole">{part.value}</span
-									>{:else}{part.value}{/if}{/each}</span
+							>{#each listPieces(current) as piece, n (n)}{#if piece.whole}<span class="whole"
+										>{piece.value}</span
+									>{:else}{piece.value}{/if}{/each}</span
 						>
 					</p>
 				{/if}

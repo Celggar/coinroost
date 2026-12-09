@@ -121,19 +121,22 @@ test('the import page lists what to download first, in the API order, without ca
 });
 
 /** Starts recording, frame by frame, how much of the card's list shows when its rows change: a new answer replaces them
- * behind a fade, so no row comes or goes in plain sight. Returns once it has seen a frame. */
+ * behind a fade, so no row comes or goes in plain sight. A change made in a frame after this recorder's turn is seen in
+ * the next one, the fade back already one frame in (0.58): what the frame before showed counts too. Returns once it has
+ * seen a frame. */
 async function watchSwap(page: Page) {
 	await page.evaluate(() => {
-		const w = window as unknown as { swaps: number[]; frames: number };
+		const w = window as unknown as { swaps: [number, number][]; frames: number };
 		const fit = document.querySelector('[aria-labelledby="coverage-title"]')!.parentElement!;
 		const count = () => fit.querySelectorAll('li').length;
-		let last = count();
+		const shade = () => Number(getComputedStyle(fit).opacity);
+		let [last, before] = [count(), shade()];
 		w.swaps = [];
 		w.frames = 0;
 		const step = () => {
-			const now = count();
-			if (now !== last) w.swaps.push(Number(getComputedStyle(fit).opacity));
-			last = now;
+			const [now, shown] = [count(), shade()];
+			if (now !== last) w.swaps.push([before, shown]);
+			[last, before] = [now, shown];
 			if (++w.frames < 900 && !w.swaps.length) requestAnimationFrame(step);
 		};
 		requestAnimationFrame(step);
@@ -143,9 +146,16 @@ async function watchSwap(page: Page) {
 
 /** The rows changed, and only while the list was faded out. */
 async function expectSwapHidden(page: Page) {
-	await page.waitForFunction(() => (window as unknown as { swaps: number[] }).swaps.length > 0);
-	const swaps = await page.evaluate(() => (window as unknown as { swaps: number[] }).swaps);
-	expect(Math.max(...swaps), `opacity when the rows changed: ${swaps.join(' ')}`).toBeLessThan(0.1);
+	await page.waitForFunction(
+		() => (window as unknown as { swaps: [number, number][] }).swaps.length > 0
+	);
+	const [[before, shown]] = await page.evaluate(
+		() => (window as unknown as { swaps: [number, number][] }).swaps
+	);
+	expect(
+		Math.min(before, shown),
+		`opacity when the rows changed: ${before} → ${shown}`
+	).toBeLessThan(0.1);
 }
 
 /** Imports the fixture into `account` from the page and checks the list follows without a reload, the drop zone moving as
@@ -214,12 +224,16 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 	const page = await context.newPage();
 	await page.setViewportSize({ width: 390, height: 844 });
 	// Twenty-one accounts with long names, nine of them late and twelve up to date: the API's answer stood in for, the
-	// same shape.
+	// same shape, the accounts up to date last to first.
 	const ids = Array.from(
 		{ length: 21 },
 		(_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 	);
-	const name = (n: number) => `Scheduled savings account number ${n + 1} at the bank`;
+	// The late ones as they were (one digit), the ones up to date numbered 1 to 12, so text order and number order differ.
+	const name = (n: number) =>
+		n < 9
+			? `Scheduled savings account number ${n + 1} at the bank`
+			: `Scheduled deposit account number ${n - 8} at the bank`;
 	const accounts = ids.map((id, n) => ({
 		id,
 		name: name(n),
@@ -228,15 +242,18 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 		namespace: `ahorro-${n}`,
 		profile: 'bac-account'
 	}));
-	const items = ids.map((account_id, n) => ({
+	const late = (n: number) => n < 9;
+	const item = (account_id: string, n: number) => ({
 		account_id,
 		name: name(n),
-		latest: n < 9 ? '2026-04-01' : '2026-06-01',
-		days_since: n < 9 ? 65 : 4,
-		delay: n < 9 ? 'late' : 'up_to_date',
+		latest: late(n) ? '2026-04-01' : '2026-06-01',
+		days_since: late(n) ? 65 : 4,
+		delay: late(n) ? 'late' : 'up_to_date',
 		ranges: [],
 		gaps: []
-	}));
+	});
+	const all = ids.map(item);
+	const items = [...all.slice(0, 9), ...all.slice(9).reverse()];
 	await page.route('**/api/v1/accounts', (route) => route.fulfill({ json: { items: accounts } }));
 	await page.route('**/api/v1/coverage*', (route) =>
 		route.fulfill({ json: { today: TODAY, items } })
@@ -248,9 +265,14 @@ test('on a phone the five most behind show, a line counts the rest, and the drop
 	await expect(
 		block(page).getByText(say('import.coverage_more_other', { count: 4 }))
 	).toBeVisible();
-	// Its top above the bottom bar with room to read its title: nine rows took it to 850 px of 844 (round 1), and twelve
-	// names up to date would add their lines.
+	// Its top in the first screen, a line's height (24 px) above the bottom bar: nine rows took it to 850 px of 844 (round
+	// 1), and twelve names up to date would add their lines.
 	const top = await page.locator('label.drop').evaluate((e) => e.getBoundingClientRect().top);
-	expect(top).toBeLessThan(700);
+	const bar = await page.locator('nav.bar').evaluate((e) => e.getBoundingClientRect().top);
+	expect(top, `drop zone at ${top}, bottom bar at ${bar}`).toBeLessThan(bar - 24);
+	// The names up to date by their number, each held whole with the comma after it: a comma alone began a line, and 10
+	// came before 2 (round 2).
+	const wholes = Array.from({ length: 12 }, (_, k) => name(k + 9) + (k < 10 ? ',' : ''));
+	expect(await current(page).locator('.whole').allTextContents()).toEqual(wholes);
 	await page.close();
 });

@@ -89,9 +89,26 @@ export function list(items: string[]): string {
 	return new Intl.ListFormat(tag(), { type: 'conjunction' }).format(items);
 }
 
-/** The same, in parts, so each item can be kept whole on a line: «Ahorro / BAC 3» split a name in two (import page). */
-export function listParts(items: string[]): { type: string; value: string }[] {
-	return new Intl.ListFormat(tag(), { type: 'conjunction' }).formatToParts(items);
+/** The same, in pieces to keep whole on a line, each item with the comma after it, and the text between them: «Ahorro /
+ * BAC 3» split a name in two, and a comma left alone began the next line, «, Ahorro BAC 15» (import page, round 2). */
+export function listPieces(items: string[]): { whole: boolean; value: string }[] {
+	const pieces: { whole: boolean; value: string }[] = [];
+	for (const part of new Intl.ListFormat(tag(), { type: 'conjunction' }).formatToParts(items)) {
+		if (part.type === 'element') {
+			pieces.push({ whole: true, value: part.value });
+			continue;
+		}
+		const [, mark = '', rest = ''] = /^(\S*)([\s\S]*)$/.exec(part.value) ?? [];
+		const last = pieces.at(-1);
+		if (last?.whole) last.value += mark;
+		if (rest) pieces.push({ whole: false, value: rest });
+	}
+	return pieces;
+}
+
+/** Names in reading order, numbers by their value: «Ahorro BAC 2» before «Ahorro BAC 10», not after it (round 2). */
+export function byName(names: string[]): string[] {
+	return [...names].sort(new Intl.Collator(tag(), { numeric: true }).compare);
 }
 
 /** A date that holds together inside running text (no-break spaces): never «15 may» on one line, «2026» on the next. */
