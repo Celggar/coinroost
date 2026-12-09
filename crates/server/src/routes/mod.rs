@@ -11,6 +11,7 @@ pub mod imports;
 pub mod invites;
 pub mod mail;
 pub mod payroll;
+pub mod payroll_export;
 pub mod removal;
 pub mod reports;
 pub mod rules;

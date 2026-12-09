@@ -414,6 +414,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payroll/{employer_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One employer's fortnights as an Excel workbook: what it owes, then the history. Another household's employer is
+         *     not found.
+         */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profiles": {
         parameters: {
             query?: never;
@@ -1787,6 +1807,11 @@ export interface components {
              */
             candidates: components["schemas"]["TransferLeg"][];
         };
+        /**
+         * Format: binary
+         * @description An Excel workbook, byte for byte.
+         */
+        Workbook: string;
     };
     responses: never;
     parameters: never;
@@ -3042,6 +3067,52 @@ export interface operations {
             };
             /** @description No valid session */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: {
+                /** @description The day to measure at (today in UTC when absent): send the person's today, as for the card. */
+                as_of?: string;
+                /** @description The language of the sheet's words (Spanish when absent): send the page's. */
+                lang?: "es" | "en";
+            };
+            header?: never;
+            path: {
+                /** @description The employer */
+                employer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The employer's payroll as an Excel workbook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["Workbook"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such employer in the household */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

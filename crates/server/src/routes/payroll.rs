@@ -29,13 +29,13 @@ pub struct AsOf {
 /// A salary fortnight: the 1st to the 15th (half 1) or the 16th to the end of the month (half 2).
 #[derive(Serialize, ToSchema)]
 pub struct FortnightView {
-    year: i32,
-    month: u8,
-    half: u8,
-    first_day: Date,
-    last_day: Date,
+    pub(crate) year: i32,
+    pub(crate) month: u8,
+    pub(crate) half: u8,
+    pub(crate) first_day: Date,
+    pub(crate) last_day: Date,
     /// The day after it ends.
-    due_on: Date,
+    pub(crate) due_on: Date,
 }
 
 impl From<Fortnight> for FortnightView {
@@ -78,10 +78,10 @@ impl From<Status> for FortnightStatus {
 
 #[derive(Serialize, ToSchema)]
 pub struct Payment {
-    transaction_id: Uuid,
-    date: Date,
-    amount_minor: i64,
-    description: String,
+    pub(crate) transaction_id: Uuid,
+    pub(crate) date: Date,
+    pub(crate) amount_minor: i64,
+    pub(crate) description: String,
 }
 
 impl From<&Paid> for Payment {
@@ -97,42 +97,42 @@ impl From<&Paid> for Payment {
 
 #[derive(Serialize, ToSchema)]
 pub struct FortnightLine {
-    fortnight: FortnightView,
-    status: FortnightStatus,
+    pub(crate) fortnight: FortnightView,
+    pub(crate) status: FortnightStatus,
     /// Days late (zero or below: on time); for an owed fortnight, days due at the last data.
-    days: Option<i64>,
-    payment: Option<Payment>,
+    pub(crate) days: Option<i64>,
+    pub(crate) payment: Option<Payment>,
     /// The fortnight the bank's description named, when it named one.
-    label: Option<FortnightView>,
+    pub(crate) label: Option<FortnightView>,
 }
 
 #[derive(Serialize, ToSchema)]
 pub struct EmployerPayroll {
-    employer_id: Uuid,
-    name: String,
-    account_id: Uuid,
-    currency: String,
+    pub(crate) employer_id: Uuid,
+    pub(crate) name: String,
+    pub(crate) account_id: Uuid,
+    pub(crate) currency: String,
     /// What a fortnight is worth today.
-    amount_minor: i64,
+    pub(crate) amount_minor: i64,
     /// The first day of the first fortnight the employer pays.
-    start: Date,
+    pub(crate) start: Date,
     /// When the deposits could not be read (no deposit counted since `start`), why; the other fields then stay
     /// empty.
-    error: Option<String>,
+    pub(crate) error: Option<String>,
     /// Due and unpaid, oldest first.
-    owed: Vec<FortnightView>,
+    pub(crate) owed: Vec<FortnightView>,
     /// `amount_minor` times the owed fortnights.
-    owed_total_minor: i64,
-    ahead: Vec<FortnightView>,
+    pub(crate) owed_total_minor: i64,
+    pub(crate) ahead: Vec<FortnightView>,
     /// Due after the last data of the account.
-    unknown: Vec<FortnightView>,
+    pub(crate) unknown: Vec<FortnightView>,
     /// Deposits that counted as a fortnight's pay.
-    paid: usize,
-    next_due: Option<FortnightView>,
+    pub(crate) paid: usize,
+    pub(crate) next_due: Option<FortnightView>,
     /// The date "owed" is measured at: `as_of`, or the account's last data when earlier.
-    data_until: Option<Date>,
+    pub(crate) data_until: Option<Date>,
     /// From the first fortnight to the last one due or paid.
-    history: Vec<FortnightLine>,
+    pub(crate) history: Vec<FortnightLine>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -141,7 +141,7 @@ pub struct Payroll {
     employers: Vec<EmployerPayroll>,
 }
 
-fn view(owing: Owing) -> EmployerPayroll {
+pub(crate) fn view(owing: Owing) -> EmployerPayroll {
     let e = owing.employer;
     let start = Fortnight::containing(e.start_month).first_day();
     let mut out = EmployerPayroll {

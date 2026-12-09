@@ -14,6 +14,7 @@ pub mod invites;
 pub mod mail;
 pub mod mcp;
 mod pairing;
+mod payroll_sheet;
 pub mod recovery;
 mod routes;
 pub mod rule_set;
@@ -95,6 +96,7 @@ fn api() -> OpenApiRouter<AppState> {
         .merge(routes::transfers::router())
         .merge(routes::summary::router())
         .merge(routes::payroll::router())
+        .merge(routes::payroll_export::router())
         .merge(routes::reports::router())
         .merge(routes::feedback::router())
         .merge(routes::mail::router())

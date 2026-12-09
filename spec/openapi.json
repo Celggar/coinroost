@@ -1574,6 +1574,83 @@
         }
       }
     },
+    "/api/v1/payroll/{employer_id}/export": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "One employer's fortnights as an Excel workbook: what it owes, then the history. Another household's employer is\nnot found.",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "employer_id",
+            "in": "path",
+            "description": "The employer",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "description": "The day to measure at (today in UTC when absent): send the person's today, as for the card.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "The language of the sheet's words (Spanish when absent): send the page's.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The language of a sheet's words.",
+              "enum": [
+                "es",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The employer's payroll as an Excel workbook",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workbook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such employer in the household",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profiles": {
       "get": {
         "tags": [
@@ -5681,6 +5758,11 @@
             "description": "Unpaired legs that could be its other side: same amount, other sign, other account, same currency (any\ndate when the reason is `no_counterpart`)."
           }
         }
+      },
+      "Workbook": {
+        "type": "string",
+        "format": "binary",
+        "description": "An Excel workbook, byte for byte."
       }
     },
     "securitySchemes": {

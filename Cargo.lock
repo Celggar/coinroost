@@ -529,6 +529,7 @@ dependencies = [
  "argon2",
  "axum",
  "base64 0.22.1",
+ "calamine",
  "coinroost-normalizer",
  "coinroost-payroll",
  "coinroost-rules",
@@ -543,6 +544,7 @@ dependencies = [
  "rand 0.10.3",
  "rmcp",
  "rpassword",
+ "rust_xlsxwriter",
  "schemars",
  "serde",
  "serde_json",
@@ -2800,6 +2802,15 @@ checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rust_xlsxwriter"
+version = "0.105.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eedbb371a442ed16337a70bcbe143a1a4a2ecea6b0339dd0a62aa763a10604a"
+dependencies = [
+ "zip 9.1.3",
 ]
 
 [[package]]
