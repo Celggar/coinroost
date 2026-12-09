@@ -548,7 +548,12 @@ async fn coverage_counts_what_statements_booked_not_alerts(db: PgPool) {
         assert_eq!((outcome.code, outcome.detail.as_str()), ("alert", "pending"));
     }
     let (status, coverage) = api
-        .call("GET", "/api/v1/coverage?today=2026-12-20", Some(&user.token), None)
+        .call(
+            "GET",
+            "/api/v1/coverage?today=2026-12-20",
+            Some(&user.token),
+            None,
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{coverage}");
     let item = |id: &str| {
