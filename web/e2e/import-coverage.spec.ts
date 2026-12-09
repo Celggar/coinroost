@@ -120,6 +120,34 @@ test('the import page lists what to download first, in the API order, without ca
 	await page.close();
 });
 
+/** Starts recording, frame by frame, how much of the card's list shows when its rows change: a new answer replaces them
+ * behind a fade, so no row comes or goes in plain sight. Returns once it has seen a frame. */
+async function watchSwap(page: Page) {
+	await page.evaluate(() => {
+		const w = window as unknown as { swaps: number[]; frames: number };
+		const fit = document.querySelector('[aria-labelledby="coverage-title"] .fit')!;
+		const count = () => fit.querySelectorAll('li').length;
+		let last = count();
+		w.swaps = [];
+		w.frames = 0;
+		const step = () => {
+			const now = count();
+			if (now !== last) w.swaps.push(Number(getComputedStyle(fit).opacity));
+			last = now;
+			if (++w.frames < 900 && !w.swaps.length) requestAnimationFrame(step);
+		};
+		requestAnimationFrame(step);
+	});
+	await page.waitForFunction(() => (window as unknown as { frames: number }).frames > 0);
+}
+
+/** The rows changed, and only while the list was faded out. */
+async function expectSwapHidden(page: Page) {
+	await page.waitForFunction(() => (window as unknown as { swaps: number[] }).swaps.length > 0);
+	const swaps = await page.evaluate(() => (window as unknown as { swaps: number[] }).swaps);
+	expect(Math.max(...swaps), `opacity when the rows changed: ${swaps.join(' ')}`).toBeLessThan(0.1);
+}
+
 /** Imports the fixture into `account` from the page and checks the list follows without a reload, the drop zone moving as
  * `moved` says. */
 async function importInto(page: Page, account: string, moved: () => Promise<void>) {
@@ -131,11 +159,13 @@ async function importInto(page: Page, account: string, moved: () => Promise<void
 	).toBeEnabled();
 	await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
 	await watchTop(page, 'label.drop', 'label.drop');
+	await watchSwap(page);
 	await card.getByRole('button', { name: say('file.import_other', { count: lines }) }).click();
 	await expect(card.getByText(say('file.imported'))).toBeVisible();
 	await expect(rows(page).filter({ hasText: account })).toHaveCount(0);
 	await expect(current(page)).toContainText(account);
 	expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+	await expectSwapHidden(page);
 	await moved();
 }
 
