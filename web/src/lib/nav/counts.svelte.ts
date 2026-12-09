@@ -2,7 +2,7 @@
 // confirm, legs without a pair) and under Cuentas (accounts whose statements are late, as the P1 board and N6 say; one only due to check is not). They come from the
 // same endpoints the pages use, refreshed on every page change and right after anything that changes them.
 import { untrack } from 'svelte';
-import { api } from '#lib/api/client.ts';
+import { api, type Schemas } from '#lib/api/client.ts';
 import { today } from '#lib/format.ts';
 
 export const counts = $state({
@@ -32,15 +32,39 @@ export const pending = $state({
 	failed: false
 });
 
+/** The coverage answer the badge counts, whole, for the import page's list: one answer, so the two never disagree,
+ * and a confirmed import's refresh reaches the list without a reload. `failed` while no answer came. */
+export const coverage = $state({
+	items: null as Schemas['AccountCoverage'][] | null,
+	failed: false
+});
+
 let asked = 0;
+// The newest ask, for `countsSettled`.
+let latest: Promise<boolean> = Promise.resolve(false);
 // The last answers, whole, to tell that something moved.
 let said = '';
 const away = $state({ moved: 0 });
 
 /** Asks again; true when all answered and what they say moved since the last time. */
-export async function refreshCounts(): Promise<boolean> {
+export function refreshCounts(): Promise<boolean> {
+	latest = ask();
+	return latest;
+}
+
+/** Once the newest ask has answered: one that a newer ask replaced writes nothing, so the page that waits for the counts
+ * waits for that newer one. */
+export async function countsSettled() {
+	let seen: Promise<boolean>;
+	do {
+		seen = latest;
+		await seen;
+	} while (seen !== latest);
+}
+
+async function ask(): Promise<boolean> {
 	const mine = ++asked;
-	const [open, pairing, coverage, accounts] = await Promise.all([
+	const [open, pairing, covered, accounts] = await Promise.all([
 		api.GET('/api/v1/transactions', { params: { query: { uncategorized: true, limit: 1000 } } }),
 		api.POST('/api/v1/transfers/preview'),
 		api.GET('/api/v1/coverage', { params: { query: { today: today() } } }),
@@ -48,7 +72,7 @@ export async function refreshCounts(): Promise<boolean> {
 	]);
 	if (mine !== asked) return false;
 	// The same answers write nothing: a tab coming back to no news moves nothing, not even a row's text.
-	const now = JSON.stringify([open.data, pairing.data, coverage.data, accounts.data]);
+	const now = JSON.stringify([open.data, pairing.data, covered.data, accounts.data]);
 	if (now === said) return false;
 	said = now;
 	// Each count on its own: a failed transfer check left Revisar without a badge while 16 transactions waited
@@ -68,20 +92,22 @@ export async function refreshCounts(): Promise<boolean> {
 		pending.unmatched = pairing.data.unmatched.length;
 	}
 	counts.review = counts.uncategorized + counts.transfers;
-	if (coverage.data) {
-		const late = coverage.data.items.filter((i) => i.delay === 'late');
+	if (covered.data) {
+		const late = covered.data.items.filter((i) => i.delay === 'late');
 		counts.accounts = late.length;
 		pending.late = late.map((i) => ({ name: i.name, latest: i.latest ?? null }));
-		pending.unread = coverage.data.items.filter((i) => !i.latest).map((i) => i.name);
-		pending.started = pending.unread.length < coverage.data.items.length;
+		pending.unread = covered.data.items.filter((i) => !i.latest).map((i) => i.name);
+		pending.started = pending.unread.length < covered.data.items.length;
+		coverage.items = covered.data.items;
 	}
+	coverage.failed = !coverage.items;
 	if (accounts.data) {
 		pending.flagged = accounts.data.items
 			.filter((a) => (a.pending?.flagged ?? 0) > 0)
 			.map((a) => ({ name: a.name, count: a.pending?.flagged ?? 0 }));
 	}
 	// Once all three answered, the card shows; a later failed refresh keeps the last numbers.
-	if (open.data && pairing.data && coverage.data) {
+	if (open.data && pairing.data && covered.data) {
 		pending.ready = true;
 		return true;
 	}

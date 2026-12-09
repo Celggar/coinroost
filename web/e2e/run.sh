@@ -50,6 +50,7 @@ add_user glide
 add_user pwa
 add_user statements
 add_user pending
+add_user coverage
 add_user feedback
 # The feedback page from its empty state, once per motion setting (feedback-page.spec.ts).
 add_user feedback_motion
@@ -119,6 +120,7 @@ BASE_URL="http://$address" E2E_FIRST_URL="http://$first" E2E_SERVER="$server" E2
   E2E_PWA_EMAIL="$pwa_email" E2E_PWA_PASSWORD="$pwa_password" E2E_PWA_SECRET="$pwa_secret" \
   E2E_STATEMENTS_EMAIL="$statements_email" E2E_STATEMENTS_PASSWORD="$statements_password" E2E_STATEMENTS_SECRET="$statements_secret" \
   E2E_PENDING_EMAIL="$pending_email" E2E_PENDING_PASSWORD="$pending_password" E2E_PENDING_SECRET="$pending_secret" E2E_DB="$db" \
+  E2E_COVERAGE_EMAIL="$coverage_email" E2E_COVERAGE_PASSWORD="$coverage_password" E2E_COVERAGE_SECRET="$coverage_secret" \
   E2E_FEEDBACK_EMAIL="$feedback_email" E2E_FEEDBACK_PASSWORD="$feedback_password" E2E_FEEDBACK_SECRET="$feedback_secret" \
   E2E_FEEDBACK_MOTION_EMAIL="$feedback_motion_email" E2E_FEEDBACK_MOTION_PASSWORD="$feedback_motion_password" E2E_FEEDBACK_MOTION_SECRET="$feedback_motion_secret" \
   E2E_FEEDBACK_STILL_EMAIL="$feedback_still_email" E2E_FEEDBACK_STILL_PASSWORD="$feedback_still_password" E2E_FEEDBACK_STILL_SECRET="$feedback_still_secret" \

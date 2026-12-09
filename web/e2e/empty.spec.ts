@@ -42,6 +42,10 @@ test('with nothing imported, Transfers offers the first step as Uncategorized do
 	expect((await page.request.post('/api/v1/accounts', { data: cash })).ok()).toBe(true);
 	await bothOffer(page, say('file.open_accounts'), '/accounts');
 	await nothingDoneYet(page, say('file.open_accounts'));
+	// Import offers that first step alone: with no account that reads a bank file there is no coverage to read.
+	await page.goto('/import');
+	await expect(page.getByText(say('import.no_bank_file'))).toBeVisible();
+	await expect(page.getByRole('region', { name: say('import.coverage_title') })).toHaveCount(0);
 	// An account that reads a bank file: the way on is Import.
 	const bank = {
 		name: 'Banco',

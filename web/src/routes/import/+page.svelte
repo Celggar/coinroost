@@ -8,6 +8,8 @@
 	import { t } from '#lib/i18n.svelte.ts';
 	import { arrive, followContent, glide, placeholder, rise, vanish } from '#lib/motion.ts';
 	import FileCard from '#lib/import/FileCard.svelte';
+	import Coverage from '#lib/import/Coverage.svelte';
+	import { countsSettled, coverage, refreshCounts } from '#lib/nav/counts.svelte.ts';
 
 	let accounts = $state<Schemas['Account'][]>([]);
 	let error = $state('');
@@ -22,7 +24,14 @@
 
 	async function load() {
 		error = '';
-		const { data, error: failure, response } = await api.GET('/api/v1/accounts');
+		// The coverage comes with the page, from the answer the badge counts: shown later, it pushed the drop zone down.
+		// Asked here only when no answer came yet (a first visit); the layout asks again on every page change.
+		const [{ data, error: failure, response }] = await Promise.all([
+			api.GET('/api/v1/accounts'),
+			(coverage.items || coverage.failed ? Promise.resolve(false) : refreshCounts()).then(
+				countsSettled
+			)
+		]);
 		if (!data) {
 			error = problem(failure, response?.status, t('import.accounts_failed'));
 			return;
@@ -78,6 +87,7 @@
 					action={accounts.length ? t('file.open_accounts') : t('dashboard.to_accounts')}
 				/>
 			{:else}
+				<Coverage {accounts} />
 				<!-- The browser's own file control speaks its language and draws its own box: it stays, out of sight, and the
 			 whole zone is its label, with a button drawn in the page's style. Files can also be dropped on it. -->
 				<label

@@ -4,7 +4,8 @@
 	import { onMount } from 'svelte';
 	import { api, problem, type Schemas } from '#lib/api/client.ts';
 	import { day, span, today } from '#lib/format.ts';
-	import { plural, t, type Key } from '#lib/i18n.svelte.ts';
+	import { plural, t } from '#lib/i18n.svelte.ts';
+	import { delayName, tones } from '#lib/coverage.ts';
 	import Rich from '#lib/Rich.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { notify } from '#lib/ui/notices.svelte.ts';
@@ -16,20 +17,6 @@
 	let busy = $state(false);
 	// The «Refreshing…» label only once a refresh takes a while: a fast one would flash it for a frame or two.
 	let slow = $state(false);
-
-	const tones: Record<Schemas['Delay'], string> = {
-		late: 'bad',
-		warning: 'warn',
-		no_data: 'none',
-		up_to_date: 'ok'
-	};
-	const delayKeys = {
-		late: 'delay.late',
-		warning: 'delay.warning',
-		no_data: 'delay.no_data',
-		up_to_date: 'delay.up_to_date'
-	} satisfies Record<Schemas['Delay'], Key>;
-	const delayName = (delay: Schemas['Delay']) => t(delayKeys[delay]);
 
 	async function load(asked = false) {
 		busy = true;
