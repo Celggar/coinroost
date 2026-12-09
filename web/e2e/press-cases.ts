@@ -281,7 +281,12 @@ export function pressCases(motion: 'reduce' | 'no-preference', user: 'PRESS' | '
 			for (const round of [1, 2, 3, 4]) {
 				const select = page.locator('.queue select:not([disabled])').first();
 				await expect(select).toBeVisible();
-				const row = select.locator('xpath=ancestor::li');
+				// The row by its transaction, fixed before the choice: once its select leaves, «the first enabled
+				// select» is the next row's, and a check that missed the short swap looked for its undo button there.
+				const id = (await select.getAttribute('id'))!.replace(/^category-/, '');
+				const row = page
+					.locator('.queue li')
+					.filter({ has: page.locator(`#category-${id}, #undo-${id}`) });
 				await press(
 					page,
 					`choice ${round} at ${width}x${height}`,
