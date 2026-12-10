@@ -163,8 +163,10 @@ test('the import page says from when to download each account, in the API order,
 	expect((await visa.locator('.next').textContent())?.trim()).toBe(
 		say('coverage.export_from', { date: whole })
 	);
-	const ahorro = page.getByRole('row').filter({ hasText: 'Ahorro' });
-	await expect(ahorro.locator('.next')).toHaveText(say('coverage.export_from_start'));
+	// No line where no file was imported («Sin importaciones» says it), nor for cash, which reads none (round 2).
+	for (const name of ['Ahorro', 'Billetera']) {
+		await expect(page.getByRole('row').filter({ hasText: name }).locator('.next')).toHaveCount(0);
+	}
 	await page.close();
 });
 

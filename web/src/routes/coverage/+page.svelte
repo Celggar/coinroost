@@ -121,11 +121,12 @@
 										<span class="hint">{t('coverage.no_imports')}</span>
 									{/each}
 									<!-- What the files say about the next one: from when to download it (his #504), as the import page says. -->
-									<div class="next">
-										{item.export_from
-											? t('coverage.export_from', { date: wholeDay(item.export_from) })
-											: t('coverage.export_from_start')}
-									</div>
+									<!-- Without a file the cell already says so: no line, and none for cash, which reads no file at all. -->
+									{#if item.export_from}
+										<div class="next">
+											{t('coverage.export_from', { date: wholeDay(item.export_from) })}
+										</div>
+									{/if}
 								</td>
 								<td data-label={t('coverage.gaps')} class="ranges">
 									{#each item.gaps as gap (gap.from)}
