@@ -157,10 +157,11 @@ test('the import page says from when to download each account, in the API order,
 		.click();
 	await expect(page).toHaveURL(/\/coverage$/);
 	const visa = page.getByRole('row').filter({ hasText: 'Visa' });
-	await expect(visa.locator('.next')).toHaveText(
-		say('coverage.export_from', {
-			date: (await written(page, '2026-04-14')).replaceAll(' ', '\u00a0')
-		})
+	// Its date held together by no-break spaces (a narrow cell left «2026» alone on a line, round 1): the exact text,
+	// since a text match reads them as plain spaces.
+	const whole = (await written(page, '2026-04-14')).replaceAll(' ', '\u00a0');
+	expect((await visa.locator('.next').textContent())?.trim()).toBe(
+		say('coverage.export_from', { date: whole })
 	);
 	const ahorro = page.getByRole('row').filter({ hasText: 'Ahorro' });
 	await expect(ahorro.locator('.next')).toHaveText(say('coverage.export_from_start'));
