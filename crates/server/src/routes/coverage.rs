@@ -89,8 +89,9 @@ pub struct AccountCoverage {
     ranges: Vec<DateRange>,
     /// The holes between those ranges.
     gaps: Vec<Gap>,
-    /// From when to download its next statement: a week before the end of its last imported file. The file, not
-    /// `latest`: a row entered by hand can sit later and would skip the file's missing days. Null without a file.
+    /// From when to download its next statement: a week before the end of its last imported file, that end counted up
+    /// to today. The file, not `latest`: a row entered by hand can sit later and would skip the file's missing days.
+    /// Null without a file.
     export_from: Option<Date>,
 }
 
@@ -144,7 +145,7 @@ async fn coverage(
                 latest,
                 days_since,
                 delay: delay(days_since),
-                export_from: export_from(&ranges),
+                export_from: export_from(&ranges, today),
                 ranges,
                 gaps,
             }
@@ -156,9 +157,10 @@ async fn coverage(
     Ok(Json(Coverage { today, items }))
 }
 
-/// A week before the end of the last imported file, or none when no file was imported.
-fn export_from(ranges: &[DateRange]) -> Option<Date> {
-    let end = ranges.iter().map(|r| r.to).max()?;
+/// A week before the end of the last imported file, or none when no file was imported. A file that runs past today (a
+/// savings plan lists its future instalments) counts up to today: a date to download from never lies ahead.
+fn export_from(ranges: &[DateRange], today: Date) -> Option<Date> {
+    let end = ranges.iter().map(|r| r.to).max()?.min(today);
     end.checked_sub(Duration::days(OVERLAP_DAYS))
 }
 
@@ -249,6 +251,20 @@ mod tests {
             .into_iter(),
         );
         assert_eq!(gaps.iter().map(|g| g.days).collect::<Vec<_>>(), [16]);
+    }
+
+    #[test]
+    fn export_from_is_a_week_before_the_last_file_never_ahead() {
+        let today = date!(2026 - 06 - 05);
+        let files = [
+            range(date!(2026 - 03 - 01), date!(2026 - 03 - 31)),
+            range(date!(2026 - 05 - 02), date!(2026 - 05 - 31)),
+        ];
+        assert_eq!(export_from(&files, today), Some(date!(2026 - 05 - 24)));
+        // A savings plan's statement lists instalments to September.
+        let ahead = [range(date!(2026 - 06 - 05), date!(2026 - 09 - 30))];
+        assert_eq!(export_from(&ahead, today), Some(date!(2026 - 05 - 29)));
+        assert_eq!(export_from(&[], today), None);
     }
 
     #[test]

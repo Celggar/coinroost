@@ -801,8 +801,9 @@ export interface components {
             gaps: components["schemas"]["Gap"][];
             /**
              * Format: date
-             * @description From when to download its next statement: a week before the end of its last imported file. The file, not
-             *     `latest`: a row entered by hand can sit later and would skip the file's missing days. Null without a file.
+             * @description From when to download its next statement: a week before the end of its last imported file, that end counted up
+             *     to today. The file, not `latest`: a row entered by hand can sit later and would skip the file's missing days.
+             *     Null without a file.
              */
             export_from?: string | null;
         };

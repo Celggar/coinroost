@@ -158,8 +158,12 @@ test('the import page says from when to download each account, in the API order,
 	await expect(page).toHaveURL(/\/coverage$/);
 	const visa = page.getByRole('row').filter({ hasText: 'Visa' });
 	await expect(visa.locator('.next')).toHaveText(
-		say('coverage.export_from', { date: await written(page, '2026-04-14') })
+		say('coverage.export_from', {
+			date: (await written(page, '2026-04-14')).replaceAll(' ', '\u00a0')
+		})
 	);
+	const ahorro = page.getByRole('row').filter({ hasText: 'Ahorro' });
+	await expect(ahorro.locator('.next')).toHaveText(say('coverage.export_from_start'));
 	await page.close();
 });
 
@@ -291,7 +295,7 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 		profile: 'bac-account'
 	}));
 	const delay = (n: number) => (n < 5 ? 'late' : n < 7 ? 'warning' : 'up_to_date');
-	const items = ids.map((account_id, n) => ({
+	const all = ids.map((account_id, n) => ({
 		account_id,
 		name: name(n),
 		latest: '2026-04-01',
@@ -301,6 +305,8 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 		gaps: [],
 		export_from: '2026-12-21'
 	}));
+	// The ones up to date as a database sorts text, «10» before «8»: the card reads them as numbers.
+	const items = [...all.slice(0, 7), ...all.slice(7).sort((a, b) => (a.name < b.name ? -1 : 1))];
 	await page.route('**/api/v1/accounts', (route) => route.fulfill({ json: { items: accounts } }));
 	await page.route('**/api/v1/coverage*', (route) =>
 		route.fulfill({ json: { today: TODAY, items } })
@@ -314,6 +320,10 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 	await expect(
 		block(page).getByText(say('import.coverage_more_other', { count: 12 }))
 	).toBeVisible();
+	await expect(group(page, 'delay.up_to_date').getByRole('listitem').locator('.name')).toHaveText([
+		name(7),
+		name(8)
+	]);
 	// Each account one line, its long name cut before its date, the date whole inside the card: a name over two lines
 	// would take the drop zone out of the first screen.
 	const date = await written(page, '2026-12-21');
@@ -342,5 +352,30 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 	const top = await page.locator('label.drop').evaluate((e) => e.getBoundingClientRect().top);
 	const bar = await page.locator('nav.bar').evaluate((e) => e.getBoundingClientRect().top);
 	expect(top, `drop zone at ${top}, bottom bar at ${bar}`).toBeLessThan(bar - 80);
+	// On the coverage page's phone cards the date's line sits under the ranges, in the values' column, the date whole:
+	// held to a column's width it had none, a word a line under the label (round 1).
+	await page.goto('/coverage');
+	const cell = page
+		.locator('tbody tr')
+		.first()
+		.locator(`td[data-label="${say('coverage.imported')}"]`);
+	const [range, next] = await Promise.all(
+		['div:not(.next)', '.next'].map((s) =>
+			cell
+				.locator(s)
+				.first()
+				.evaluate((e) => {
+					const box = e.getBoundingClientRect();
+					return {
+						left: box.left,
+						width: box.width,
+						lines: box.height / parseFloat(getComputedStyle(e).lineHeight)
+					};
+				})
+		)
+	);
+	expect(next.left, 'the line under the ranges').toBeCloseTo(range.left, 0);
+	expect(next.width, 'the line as wide as its words').toBeGreaterThan(100);
+	expect(next.lines, 'the line in one or two lines').toBeLessThanOrEqual(2.05);
 	await page.close();
 });

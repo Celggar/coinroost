@@ -3,7 +3,7 @@
 	import { scrollable } from '#lib/ui/scrollable.ts';
 	import { onMount } from 'svelte';
 	import { api, problem, type Schemas } from '#lib/api/client.ts';
-	import { day, span, today } from '#lib/format.ts';
+	import { day, span, today, wholeDay } from '#lib/format.ts';
 	import { plural, t } from '#lib/i18n.svelte.ts';
 	import { delayName, tones } from '#lib/coverage.ts';
 	import Rich from '#lib/Rich.svelte';
@@ -121,11 +121,11 @@
 										<span class="hint">{t('coverage.no_imports')}</span>
 									{/each}
 									<!-- What the files say about the next one: from when to download it (his #504), as the import page says. -->
-									{#if item.export_from}
-										<div class="next">
-											{t('coverage.export_from', { date: day(item.export_from) })}
-										</div>
-									{/if}
+									<div class="next">
+										{item.export_from
+											? t('coverage.export_from', { date: wholeDay(item.export_from) })
+											: t('coverage.export_from_start')}
+									</div>
 								</td>
 								<td data-label={t('coverage.gaps')} class="ranges">
 									{#each item.gaps as gap (gap.from)}
@@ -224,5 +224,13 @@
 		contain: inline-size;
 		color: var(--muted);
 		font-size: var(--text-sm);
+	}
+	/* A phone's card puts each cell beside its label: the line goes under the ranges, in the value's column, as wide as
+	   its words (held to the column it had no width at all, a word a line under the label, round 1). */
+	@media (max-width: 560px) {
+		.next {
+			grid-column: 2;
+			contain: none;
+		}
 	}
 </style>

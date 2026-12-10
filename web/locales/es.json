@@ -173,6 +173,7 @@
 	"coverage.refreshed": "Cobertura actualizada.",
 	"coverage.latest": "Último dato",
 	"coverage.export_from": "Descarga desde {date}",
+	"coverage.export_from_start": "Descarga desde el principio",
 	"coverage.days_since": "Días sin datos",
 	"coverage.imported": "Importado",
 	"coverage.gaps": "Huecos",

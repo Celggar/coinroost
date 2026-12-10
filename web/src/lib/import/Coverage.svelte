@@ -8,7 +8,7 @@
 	import type { Schemas } from '#lib/api/client.ts';
 	import { delayName, tones } from '#lib/coverage.ts';
 	import { day } from '#lib/format.ts';
-	import { plural, t } from '#lib/i18n.svelte.ts';
+	import { plural, t, tag } from '#lib/i18n.svelte.ts';
 	import { fadeThrough } from '#lib/motion.ts';
 	import { coverage } from '#lib/nav/counts.svelte.ts';
 	import { glideRoom } from '#lib/ui/hold-room.ts';
@@ -68,14 +68,25 @@
 	type Group = { delay: Schemas['Delay']; items: { item: Item; n: number }[] };
 
 	/** The accounts under their state, in the API's order (most behind first), each numbered for the phone's limit. Every
-	 * one has a line: an account up to date still needs its date to download from (his #504). */
+	 * one has a line: an account up to date still needs its date to download from (his #504). Accounts as far behind as
+	 * each other go by name as people read numbers, «Ahorro 2» before «Ahorro 10», as the «Al día» line did. */
 	const groups = $derived.by(() => {
+		const names = new Intl.Collator(tag(), { numeric: true });
 		const out: Group[] = [];
-		(shown ?? []).forEach((item, n) => {
+		for (const item of shown ?? []) {
 			const last = out.at(-1);
-			if (last?.delay === item.delay) last.items.push({ item, n });
-			else out.push({ delay: item.delay, items: [{ item, n }] });
-		});
+			if (last?.delay === item.delay) last.items.push({ item, n: 0 });
+			else out.push({ delay: item.delay, items: [{ item, n: 0 }] });
+		}
+		let n = 0;
+		for (const group of out) {
+			group.items.sort(
+				(a, b) =>
+					(b.item.days_since ?? -1) - (a.item.days_since ?? -1) ||
+					names.compare(a.item.name, b.item.name)
+			);
+			for (const line of group.items) line.n = n++;
+		}
 		return out;
 	});
 	const count = $derived(shown?.length ?? 0);
