@@ -219,19 +219,22 @@
 		margin-top: var(--space-xs);
 	}
 	/* The next download's date, under the files it follows from: the hint's colour, so the ranges stay the cell's data.
-	   It takes the width the ranges give the column and wraps in it, never widening it: as wide as it likes, it pushed
-	   the table 30 px past its card at 1100 px. */
-	.next {
-		contain: inline-size;
+	   Two lines, «Bajar desde» and the date, each held together: as narrow as its longer half, it never widens its
+	   column (as wide as it liked, it pushed the table 30 px past its card at 1100 px), never runs out of its cell (held
+	   on one line with the ranges from 1100 px it did, round 3), and never leaves «desde» alone (a shorter label than «Descarga desde» widened the table 29 px at 600) (round 3, at 600 and
+	   900 px). Named under its cell, so the ranges' own no-wrap from 1100 px does not reach it. */
+	.ranges .next {
+		width: min-content;
 		color: var(--muted);
 		font-size: var(--text-sm);
+		white-space: normal;
 	}
-	/* A phone's card puts each cell beside its label: the line goes under the ranges, in the value's column, as wide as
-	   its words (held to the column it had no width at all, a word a line under the label, round 1). */
+	/* A phone's card puts each cell beside its label: the line goes under the ranges, in the value's column, and as
+	   close to them as the ranges are to each other (a row's gap away it read as a row without a label, round 3). */
 	@media (max-width: 560px) {
-		.next {
+		.ranges .next {
 			grid-column: 2;
-			contain: none;
+			margin-top: calc(var(--space-xs) - var(--space-md));
 		}
 	}
 </style>

@@ -172,7 +172,7 @@
 	"coverage.create_one": "Create your first account",
 	"coverage.refreshed": "Coverage refreshed.",
 	"coverage.latest": "Latest",
-	"coverage.export_from": "Download from {date}",
+	"coverage.export_from": "Next\u00a0from {date}",
 	"coverage.days_since": "Days without data",
 	"coverage.imported": "Imported",
 	"coverage.gaps": "Gaps",

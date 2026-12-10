@@ -163,6 +163,19 @@ test('the import page says from when to download each account, in the API order,
 	expect((await visa.locator('.next').textContent())?.trim()).toBe(
 		say('coverage.export_from', { date: whole })
 	);
+	// Two lines, «Descarga desde» and the date, inside its cell at every table width: held on one line it ran out of the
+	// cell from 1100 px, and wrapped freely it left «desde» alone at 600 and 900 (round 3).
+	for (const width of [900, 1440]) {
+		await page.setViewportSize({ width, height: 1000 });
+		const [line, cell] = await visa
+			.locator('.next')
+			.evaluate((e) => [e.getBoundingClientRect(), e.parentElement!.getBoundingClientRect()]);
+		const step = await visa
+			.locator('.next')
+			.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+		expect(Math.round(line.height / step), `lines at ${width}`).toBe(2);
+		expect(line.right, `inside its cell at ${width}`).toBeLessThanOrEqual(cell.right + 0.5);
+	}
 	// No line where no file was imported («Sin importaciones» says it), nor for cash, which reads none (round 2).
 	for (const name of ['Ahorro', 'Billetera']) {
 		await expect(page.getByRole('row').filter({ hasText: name }).locator('.next')).toHaveCount(0);
@@ -371,6 +384,8 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 					const box = e.getBoundingClientRect();
 					return {
 						left: box.left,
+						top: box.top,
+						height: box.height,
 						width: box.width,
 						lines: box.height / parseFloat(getComputedStyle(e).lineHeight)
 					};
@@ -378,7 +393,8 @@ test('on a phone the first nine accounts show on a line each, a line counts the 
 		)
 	);
 	expect(next.left, 'the line under the ranges').toBeCloseTo(range.left, 0);
-	expect(next.width, 'the line as wide as its words').toBeGreaterThan(100);
-	expect(next.lines, 'the line in one or two lines').toBeLessThanOrEqual(2.05);
+	expect(next.width, 'the line as wide as its words').toBeGreaterThan(60);
+	expect(next.lines, 'the line in two lines').toBeLessThanOrEqual(2.05);
+	expect(next.top - (range.top + range.height), 'the line close under the ranges').toBeLessThan(8);
 	await page.close();
 });
